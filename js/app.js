@@ -251,9 +251,9 @@ function startWarmup(v) {
           pad.enabled = false; box.classList.add('done');
           learn(l, strokes);
           music.jingle.boxDone();
-          done++;
+          const finished = ++done === letters.length; // decide now: another box may finish while we speak
           await speak(sound(l), 350, wordClip(l));
-          if (done === letters.length && still(v)) {
+          if (finished && still(v)) {
             confetti(); music.jingle.success();
             await speak(pick(PRAISE));
             await sleep(500);
