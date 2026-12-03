@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="নুহার ABC">
+  <meta name="theme-color" content="#fff4d6">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <title>নুহার ABC</title>
+</head>
+<body>
+  <div id="sky" aria-hidden="true"><span>☁️</span><span>☁️</span><span>☁️</span></div>
+
+  <!-- Start: a tap is needed before iPad allows sound -->
+  <section id="s-start" class="screen active">
+    <div class="title">
+      <div class="title-pics"><span>🍎</span><span>⚽</span><span>🐱</span></div>
+      <h1>নুহার <span class="abc">ABC</span></h1>
+      <p class="sub">শব্দ শুনি, অক্ষর লিখি!</p>
+    </div>
+    <button id="btn-start" class="big-btn pulse">শুরু করো ▶</button>
+  </section>
+
+  <section id="s-home" class="screen">
+    <div class="home-grid">
+      <button class="card c-free" data-go="free"><span class="card-pic">✏️</span><span class="card-label">লিখি আর শুনি</span></button>
+      <button class="card c-quiz" data-go="quiz"><span class="card-pic">👂</span><span class="card-label">শুনে লিখি</span></button>
+      <button class="card c-words" data-go="words" id="card-words"><span class="card-pic">🐱</span><span class="card-label">শব্দ লিখি</span><span class="lock" id="words-lock">🔒</span></button>
+      <button class="card c-stickers" data-go="stickers"><span class="card-pic">⭐</span><span class="card-label">আমার স্টিকার</span><span class="count" id="sticker-count"></span></button>
+    </div>
+    <button id="btn-gear" class="gear" aria-label="Parent settings (press and hold)">⚙️</button>
+    <div id="gear-ring"></div>
+  </section>
+
+  <section id="s-free" class="screen">
+    <header class="bar"><button class="home-btn" data-go="home">🏠</button></header>
+    <div class="stage">
+      <canvas id="pad-free" class="pad"></canvas>
+      <div class="lines" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section id="s-quiz" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="quiz-replay">🔊</button>
+      <div class="stars" id="quiz-stars"></div>
+    </header>
+    <div class="warmup" id="warmup"></div>
+    <div class="stage" id="quiz-stage">
+      <canvas id="pad-quiz" class="pad"></canvas>
+      <div class="lines" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section id="s-words" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="words-replay">🔊</button>
+      <button class="next-btn" id="words-next" hidden>➡️</button>
+    </header>
+    <div class="word-pic" id="word-pic">❓</div>
+    <div class="boxes" id="word-boxes"></div>
+  </section>
+
+  <section id="s-stickers" class="screen">
+    <header class="bar"><button class="home-btn" data-go="home">🏠</button></header>
+    <h2 class="sticker-title">নুহার স্টিকার</h2>
+    <div class="sticker-book" id="sticker-book"></div>
+  </section>
+
+  <section id="s-parent" class="screen parent">
+    <header class="bar"><button class="home-btn" data-go="home">🏠</button><h2>Parent settings</h2></header>
+    <div id="parent-body"></div>
+  </section>
+
+  <!-- shown on top of a screen -->
+  <div id="reveal" class="overlay" hidden>
+    <div class="reveal-card">
+      <div class="pair" id="reveal-pair"></div>
+      <div class="pic" id="reveal-pic"></div>
+      <div class="word" id="reveal-word"></div>
+    </div>
+  </div>
+  <div id="choose" class="overlay" hidden>
+    <div class="choose-row" id="choose-row"></div>
+  </div>
+  <div id="sticker-pop" class="overlay" hidden><div class="sticker-big" id="sticker-big"></div></div>
+  <div id="bubble" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

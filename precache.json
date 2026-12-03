@@ -1,0 +1,20 @@
+[
+ "./",
+ "index.html",
+ "manifest.json",
+ "css/app.css",
+ "js/app.js",
+ "js/audio.js",
+ "js/canvas.js",
+ "js/celebrate.js",
+ "js/lessons.js",
+ "js/music.js",
+ "js/parent.js",
+ "js/recognizer.js",
+ "js/store.js",
+ "js/templates.js",
+ "data/content.js",
+ "icons/icon-180.png",
+ "icons/icon-192.png",
+ "icons/icon-512.png"
+]

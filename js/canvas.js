@@ -1,0 +1,116 @@
+// A writing pad that works with a finger or an Apple Pencil.
+// Once a Pencil is used, touches are ignored (so a resting palm doesn't draw).
+// When she stops writing for a moment, onDone(strokes) is called.
+
+const COLORS = ['#ff5d8f', '#7b5cff', '#00b3a6', '#ff9f1c', '#2d9cdb'];
+
+export class DrawPad {
+  constructor(canvas, { onDone, onStart, idleMs = 1300, color } = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.onDone = onDone; this.onStart = onStart;
+    this.idleMs = idleMs;
+    this.color = color || COLORS[Math.floor(Math.random() * COLORS.length)];
+    this.strokes = [];
+    this.current = null;
+    this.penSeen = false;
+    this.timer = null;
+    this.enabled = true;
+    this.guide = null; // { text } faint letter to trace over (hint)
+
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', e => this.down(e));
+    canvas.addEventListener('pointermove', e => this.move(e));
+    canvas.addEventListener('pointerup', e => this.up(e));
+    canvas.addEventListener('pointercancel', e => this.up(e));
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas);
+    this.resize();
+  }
+
+  resize() {
+    const r = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.max(1, Math.round(r.width * dpr));
+    this.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.redraw();
+  }
+
+  pos(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  accept(e) {
+    if (!this.enabled) return false;
+    if (e.pointerType === 'pen') this.penSeen = true;
+    if (this.penSeen && e.pointerType === 'touch') return false;
+    return true;
+  }
+
+  down(e) {
+    if (!this.accept(e) || this.current) return;
+    e.preventDefault();
+    clearTimeout(this.timer);
+    this.canvas.setPointerCapture?.(e.pointerId);
+    this.pointerId = e.pointerId;
+    this.current = [this.pos(e)];
+    this.strokes.push(this.current);
+    if (this.strokes.length === 1) this.onStart?.();
+    this.redraw();
+  }
+
+  move(e) {
+    if (!this.current || e.pointerId !== this.pointerId) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ce of events.length ? events : [e]) this.current.push(this.pos(ce));
+    this.redraw();
+  }
+
+  up(e) {
+    if (!this.current || e.pointerId !== this.pointerId) return;
+    this.current = null;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.finish(), this.idleMs);
+  }
+
+  finish() {
+    if (!this.strokes.length || this.current) return;
+    const strokes = this.strokes.map(s => s.slice());
+    this.onDone?.(strokes);
+  }
+
+  clear() {
+    clearTimeout(this.timer);
+    this.strokes = []; this.current = null;
+    this.redraw();
+  }
+
+  setGuide(text) { this.guide = text ? { text } : null; this.redraw(); }
+
+  redraw() {
+    const c = this.ctx;
+    const w = this.canvas.width / (window.devicePixelRatio || 1);
+    const h = this.canvas.height / (window.devicePixelRatio || 1);
+    c.clearRect(0, 0, w, h);
+    if (this.guide) {
+      c.save();
+      c.fillStyle = 'rgba(123, 92, 255, 0.13)';
+      c.font = `700 ${Math.round(h * 0.75)}px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(this.guide.text, w / 2, h / 2 + h * 0.03);
+      c.restore();
+    }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = Math.max(8, Math.min(w, h) * 0.035);
+    c.strokeStyle = this.color;
+    for (const s of this.strokes) {
+      c.beginPath();
+      c.moveTo(s[0][0], s[0][1]);
+      if (s.length === 1) c.lineTo(s[0][0] + 0.1, s[0][1] + 0.1);
+      for (let i = 1; i < s.length; i++) c.lineTo(s[i][0], s[i][1]);
+      c.stroke();
+    }
+  }
+}
