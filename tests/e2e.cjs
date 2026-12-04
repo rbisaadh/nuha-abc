@@ -65,7 +65,8 @@ async function traceDots(page, selector) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/2-home.png` });
   ok(await page.locator('#card-words.locked').count() === 1, 'word game is locked at first');
-  ok(await page.locator('.home-grid .card').count() === 9, 'home shows 9 cards');
+  ok(await page.locator('.home-grid .card').count() === 12, 'home shows 12 cards');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.home-grid .card-img')].every(i => i.complete && i.naturalWidth > 0)), 'home card pictures load');
 
   // ---- free play ----
   await page.click('[data-go=free]');
@@ -354,12 +355,106 @@ async function traceDots(page, selector) {
   ok(await page.evaluate(() => document.querySelector('#fv-cards').scrollLeft === 0), 'fruits: a new question starts at the first card');
   await page.click('#s-fruits .home-btn');
 
+  // ---- আরবি হরফ ----
+  await page.click('[data-go=arabic]');
+  await page.waitForFunction(() => window.__arTarget === 'ا' && window.__tracePad && window.__tracePad.dots.length > 5, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/20-arabic-dots.png` });
+  await page.evaluate(() => { window.__lastTrace = null; });
+  await traceDots(page, '#pad-ar');
+  await page.waitForFunction(() => window.__lastTrace && window.__lastTrace.ok, null, { timeout: 8000 });
+  await page.waitForSelector('#reveal', { state: 'visible', timeout: 5000 });
+  ok((await page.locator('#reveal-word').textContent()) === 'أَرْنَب', 'tracing ا shows أرنب');
+  await page.screenshot({ path: `${OUT}/21-arabic-reveal.png` });
+  await page.waitForFunction(() => window.__arTarget === 'ب' && window.__tracePad.dots.length > 5, null, { timeout: 30000 });
+  ok(true, 'next Arabic letter is ب');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/22-arabic-ba.png` });
+  await page.click('#s-arabic .home-btn');
+
+  // ---- দোয়া ও সূরা ----
+  await page.click('[data-go=duas]');
+  await page.waitForFunction(() => window.__duaItem, null, { timeout: 8000 });
+  await page.evaluate(() => { window.__saidLog = []; window.__duaDone = null; });
+  await page.click('#dua-strip button[data-key="eat_before"]');
+  await page.waitForFunction(() => window.__duaTurn === 0, null, { timeout: 15000 });
+  await page.screenshot({ path: `${OUT}/23-dua-your-turn.png` });
+  await page.waitForFunction(() => window.__duaDone === 'eat_before', null, { timeout: 60000 });
+  let duaSaid = (await page.evaluate(() => window.__saidLog)).join(' ');
+  ok(/bn\/listen dua\/p_0 bn\/your_turn dua\/p_2 bn\/your_turn/.test(duaSaid), 'dua: each phrase, then "এবার তুমি বলো!"');
+  ok(await page.locator('#dua-strip button[data-key="eat_before"].done').count() === 1, 'dua: marked as done');
+  await page.click('#dua-tabs button[data-tab="sura"]');
+  await page.waitForFunction(() => window.__duaItem === 'fatiha', null, { timeout: 5000 });
+  await page.evaluate(() => { window.__saidLog = []; window.__duaDone = null; });
+  await page.click('#dua-strip button[data-key="ikhlas"]');
+  await page.waitForFunction(() => window.__duaTurn === 1, null, { timeout: 30000 });
+  await page.screenshot({ path: `${OUT}/24-sura-ikhlas.png` });
+  await page.waitForFunction(() => window.__duaDone === 'ikhlas', null, { timeout: 120000 });
+  duaSaid = (await page.evaluate(() => window.__saidLog)).join(' ');
+  const verses = duaSaid.match(/qr\/112_\d/g) || [];
+  ok(verses.join(' ') === 'qr/112_0 qr/112_1 qr/112_2 qr/112_3 qr/112_4', `sura Ikhlas: recitation verse by verse (${verses.join(' ')})`);
+  await page.click('#s-duas .home-btn');
+
+  // ---- আমার পরিবার ----
+  await page.evaluate(() => { window.__saidLog = []; });
+  await page.click('[data-go=family]');
+  await page.waitForFunction(() => (window.__saidLog || []).includes('bn/fam_empty'), null, { timeout: 10000 });
+  ok(await page.locator('#fam-empty').isVisible(), 'family: with nobody added, it asks the parent to add photos');
+  await page.screenshot({ path: `${OUT}/25-family-empty.png` });
+  await page.click('#s-family .home-btn');
+  // Two people, added the way Parent settings saves them (photo + recorded voice, only on this iPad).
+  await page.evaluate(async () => {
+    const store = await import('/js/store.js');
+    const wav = secs => { const sr = 22050, n = Math.floor(sr * secs), b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+      const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / 8) * 6000, true);
+      return new Blob([b], { type: 'audio/wav' }); };
+    const photo = (bg, face) => new Promise(r => { const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d');
+      x.fillStyle = bg; x.fillRect(0, 0, 300, 300); x.font = '200px serif'; x.textAlign = 'center'; x.fillText(face, 150, 230); c.toBlob(r, 'image/jpeg'); });
+    for (const [id, bg, face] of [['pa', '#ffd9a0', '👴'], ['pb', '#c8e6ff', '👵']]) {
+      await store.putRecording(`fam/${id}_photo`, await photo(bg, face));
+      await store.putRecording(`fam/${id}_call`, wav(0.4));
+      await store.putRecording(`fam/${id}_name`, wav(0.6));
+    }
+    window.__app.data.family = [{ id: 'pa', call: 'দাদু' }, { id: 'pb', call: 'দাদি' }];
+  });
+  await page.evaluate(() => { window.__saidLog = []; window.__famMeet = null; });
+  await page.click('[data-go=family]');
+  await page.waitForFunction(() => window.__famMeet === 'pa', null, { timeout: 10000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/26-family-meet.png` });
+  await page.waitForFunction(() => window.__saidLog.join(' ').includes('bn/eta fam/pa_call fam/pa_name'), null, { timeout: 10000 }).catch(() => {});
+  ok((await page.evaluate(() => window.__saidLog)).join(' ').includes('bn/eta fam/pa_call fam/pa_name'), 'family: meets দাদু first ("এটা দাদু … দাদুর নাম …")');
+  await page.waitForFunction(() => window.__famTarget, null, { timeout: 20000 });
+  ok(await page.locator('#fam-cards button img').count() === 2, 'family: the quiz shows 2 photos');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/27-family-quiz.png` });
+  const famT = await page.evaluate(() => window.__famTarget);
+  const famO = famT === 'pa' ? 'pb' : 'pa';
+  await page.evaluate(() => { window.__saidLog = []; });
+  await page.click(`#fam-cards button[data-id="${famO}"]`);
+  await page.waitForFunction(t => (window.__saidLog || []).join(' ').includes(`bn/look_again bn/write_lead fam/${t}_call bn/konta`), famT, { timeout: 20000 });
+  const famWrong = (await page.evaluate(() => window.__saidLog)).join(' ');
+  ok(famWrong.includes(`bn/eta fam/${famO}_call bn/look_again`), `family: a wrong photo says who that is, then asks again (${famWrong})`);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { window.__saidLog = []; });
+  await page.click(`#fam-cards button[data-id="${famT}"]`);
+  await page.waitForFunction(t => window.__famTarget && window.__famTarget !== t, famT, { timeout: 30000 });
+  ok((await page.evaluate(() => window.__saidLog)).join(' ').includes(`bn/yes bn/eta fam/${famT}_call fam/${famT}_name`), 'family: the right photo → "হ্যাঁ! এটা …" and the next person');
+  await page.click('#s-family .home-btn');
+
   const gear = await page.locator('#btn-gear').boundingBox();
   await page.mouse.move(gear.x + 20, gear.y + 20); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();
   await page.waitForFunction(() => window.__screen === 'parent');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/11-parent.png`, fullPage: true });
   ok(await page.locator('.pg').count() === 26, 'parent screen shows all 26 letters');
+  await page.waitForFunction(() => document.querySelectorAll('.fam-row img').length === 2, null, { timeout: 5000 });
+  ok(true, 'parent screen lists the 2 family members with their photos');
+  await page.locator('.fam-list').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/28-parent-family.png` });
 
   ok(!(await page.evaluate(() => window.__usedIpadVoice)), 'the iPad voice was never used');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);

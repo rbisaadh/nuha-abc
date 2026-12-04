@@ -1,5 +1,7 @@
 import { BANGLA } from './bangla.js';
 import { FRUITS } from './fruits.js';
+import { ARABIC } from './arabic.js';
+import { DUAS, SURAS, PHRASES } from './duas.js';
 // All learning content and every spoken line lives here.
 // To change a phrase, edit the text below. To change how it SOUNDS, record
 // your own voice for it in the parent screen (long-press the ⚙️ on Home).
@@ -105,6 +107,16 @@ export const BN = {
   er_bangla: 'এর বাংলা',
   look_again: 'আবার খুঁজে দেখো!',
   er_english: 'এর ইংরেজি',
+  // Round 3
+  fam_intro: 'নুহা, চলো পরিবারের সবাইকে চিনি!',
+  konta: 'কোনটা?',
+  fam_empty: 'বাবা মাকে বলো, পরিবারের ছবি যোগ করে দিতে!',
+  arabic_intro: 'নুহা, চলো আরবি হরফ লিখি! ডট এর উপর দিয়ে লিখবে।',
+  dua_intro: 'নুহা, চলো দোয়া শিখি!',
+  sura_intro: 'নুহা, চলো সূরা শিখি!',
+  listen: 'মন দিয়ে শোনো।',
+  your_turn: 'এবার তুমি বলো!',
+  meaning_is: 'এর মানে হলো,',
 };
 
 // Lines said now and then after a right answer (never the same one twice in a row).
@@ -137,5 +149,17 @@ export function allClipIds() {
     ...BANGLA.flatMap((_, i) => [`bnl/name_${i}`, `bnl/word_${i}`]),
     ...Array.from({ length: 20 }, (_, i) => [`en/num_${i + 1}`, `bnn/num_${i + 1}`]).flat(),
     ...FRUITS.flatMap(f => [`en/fv_${f.en}`, `bn/fv_${f.en}`]),
+    ...ARABIC.flatMap((_, i) => [`ar/name_${i}`, `ar/word_${i}`]),
+    ...PHRASES.map((_, n) => `dua/p_${n}`),
+    ...DUAS.flatMap(d => [d.meaningClip, d.titleClip]),
+    ...SURAS.flatMap(s => [s.titleClip, ...s.verses.map(v => v.clip)]),
   ];
 }
+
+// Voices still to be made (ElevenLabs credits reset around 11 December).
+// Until then the app shows these as text only; the test allows them to be missing.
+export const LATER = [
+  ...ARABIC.map((_, i) => `ar/word_${i}`),
+  ...DUAS.flatMap(d => [d.meaningClip, d.titleClip]),
+  ...SURAS.map(s => s.titleClip),
+];

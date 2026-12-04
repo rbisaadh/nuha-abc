@@ -5,7 +5,7 @@
 // where it stopped.
 //
 // VERSION is written by tools/build-precache.js — run it before publishing.
-const VERSION = '2026-12-04.9079b1ca';
+const VERSION = '2026-12-04.d8ee37b4';
 const PREFIX = 'nuha-phonics-';
 const CACHE = PREFIX + VERSION;
 const HASHES = 'sw-hashes.json'; // stored in each cache: { path: hash } of what it holds

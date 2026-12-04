@@ -5,6 +5,9 @@ import { LETTERS, BN, WORDS, PHONICS_ORDER, clipId } from '../data/content.js';
 import * as L from './lessons.js';
 import { BANGLA, NUM_EN, NUM_BN } from '../data/bangla.js';
 import { FRUITS } from '../data/fruits.js';
+import { ARABIC } from '../data/arabic.js';
+import { DUAS, SURAS, PHRASES } from '../data/duas.js';
+import { famIds } from './family.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -28,7 +31,11 @@ export function renderParent(root, app) {
   const bl = p.bangla ? Object.keys(p.bangla.done).length : 0;
   const nk = k => (p[k] ? Object.values(p[k].box).filter(b => b >= 2).length : 0);
   const fv = p.fruits ? Object.values(p.fruits.box).filter(b => b >= 2).length : 0;
-  more.textContent = `বাংলা বর্ণ written: ${bl} of ${BANGLA.length} · numbers known: ${nk('numbersEn')} of 20 (English), ${nk('numbersBn')} of 20 (Bangla) · fruits & vegetables known: ${fv} of ${FRUITS.length}.`;
+  const ar = p.arabic ? Object.keys(p.arabic.done).length : 0;
+  const du = p.duas ? Object.keys(p.duas.done).length : 0;
+  more.textContent = `বাংলা বর্ণ written: ${bl} of ${BANGLA.length} · numbers known: ${nk('numbersEn')} of 20 (English), ${nk('numbersBn')} of 20 (Bangla) · fruits & vegetables known: ${fv} of ${FRUITS.length} · আরবি হরফ written: ${ar} of ${ARABIC.length} · duas & suras finished: ${du} of ${DUAS.length + SURAS.length}.`;
+
+  familySection(root, app);
 
   // ---- voices ----
   const voices = section(root, 'Voices',
@@ -45,6 +52,12 @@ export function renderParent(root, app) {
     group(voices, 'বাংলা বর্ণ — words', BANGLA.map((x, i) => [`bnl/word_${i}`, `${x.ch} তে ${x.word} ${x.emoji}`]), mine, app);
     group(voices, 'Numbers (English)', NUM_EN.slice(1).map((w, i) => [`en/num_${i + 1}`, `${i + 1} ${w}`]), mine, app);
     group(voices, 'সংখ্যা (বাংলা)', NUM_BN.slice(1).map((w, i) => [`bnn/num_${i + 1}`, `${i + 1} ${w}`]), mine, app);
+    group(voices, 'আরবি হরফ — names', ARABIC.map((x, i) => [`ar/name_${i}`, `${x.ch} — ${x.bn}`]), mine, app);
+    group(voices, 'আরবি হরফ — words', ARABIC.map((x, i) => [`ar/word_${i}`, `${x.ch} — ${x.word} ${x.emoji}`]), mine, app);
+    group(voices, 'Duas — Arabic phrases', PHRASES.map((ph, n) => [`dua/p_${n}`, ph]), mine, app);
+    group(voices, 'Duas — Bangla meaning', DUAS.map(d => [d.meaningClip, `${d.emoji} ${d.meaning}`]), mine, app);
+    group(voices, 'Duas & suras — titles', [...DUAS, ...SURAS].map(d => [d.titleClip, `${d.emoji} ${d.title}`]), mine, app);
+    for (const su of SURAS) group(voices, `${su.title} — verses (recitation: Mishary Alafasy)`, su.verses.map(v => [v.clip, `${v.n}. ${v.text}`]), mine, app);
     group(voices, 'Fruits & vegetables', FRUITS.flatMap(f => [[`en/fv_${f.en}`, `${f.emoji} ${f.en}`], [`bn/fv_${f.en}`, `${f.emoji} ${f.bn}`]]), mine, app);
   });
 
@@ -133,6 +146,81 @@ export function renderParent(root, app) {
   }
 
   section(root, 'Pictures', 'Fruit and vegetable pictures: Noto Emoji animations by Google (CC BY 4.0) and Fluent Emoji by Microsoft (MIT).');
+}
+
+// ---- family: photos, names and your voice, kept only on this iPad ----
+function familySection(root, app) {
+  const { data, persist, store, audio } = app;
+  const fam = section(root, 'আমার পরিবার — family',
+    'Add the people Nuha knows. For each: a photo, what she calls them (দাদু, নানু, খালামনি…), and your voice saying it. ' +
+    'Optionally also record a sentence like "দাদুর নাম …". Photos and recordings stay only on this iPad — they are never uploaded. ' +
+    'If the app is deleted from the iPad, they are deleted too.');
+  const listEl = el(fam, 'div', 'fam-list');
+  const list = () => (data.family ||= []);
+  const save = () => { persist(); draw(); };
+
+  async function setPhoto(person, file) {
+    const img = await createImageBitmap(file).catch(() => null);
+    if (!img) return alert('Could not read that photo.');
+    const side = Math.min(img.width, img.height), out = 600;
+    const cv = document.createElement('canvas'); cv.width = cv.height = out;
+    // a square from the middle (a little higher, where faces usually are)
+    cv.getContext('2d').drawImage(img, (img.width - side) / 2, Math.max(0, (img.height - side) * 0.35), side, side, 0, 0, out, out);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    await store.putRecording(famIds(person.id).photo, blob);
+    app.shared?.forgetFamilyPhoto?.(person.id);
+    draw();
+  }
+
+  function recButton(parent, id, label) {
+    let recording = null;
+    const has = el(parent, 'span', 'mine');
+    store.getRecording(id).then(b => { has.textContent = b ? '✓' : ''; });
+    const b = btn(parent, `● ${label}`, async () => {
+      if (!recording) {
+        try { recording = await audio.startRecording(); } catch (e) { alert('Microphone not available: ' + e.message); return; }
+        b.textContent = `■ stop`; b.classList.add('on');
+      } else {
+        const blob = await recording.stop(); recording = null;
+        b.textContent = `● ${label}`; b.classList.remove('on');
+        await store.putRecording(id, blob);
+        audio.forget(id);
+        has.textContent = '✓';
+        audio.say(id);
+      }
+    }, 'rec');
+    btn(parent, '▶', () => audio.say(id));
+  }
+
+  async function draw() {
+    listEl.innerHTML = '';
+    for (const [i, person] of list().entries()) {
+      const row = el(listEl, 'div', 'fam-row');
+      const ids = famIds(person.id);
+      const ph = el(row, 'label', 'fam-photo');
+      const blob = await store.getRecording(ids.photo);
+      ph.innerHTML = blob ? `<img alt="">` : '📷<small>photo</small>';
+      if (blob) { const u = URL.createObjectURL(blob); ph.querySelector('img').src = u; ph.querySelector('img').onload = () => URL.revokeObjectURL(u); }
+      const file = el(ph, 'input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+      file.addEventListener('change', () => file.files[0] && setPhoto(person, file.files[0]));
+      const mid = el(row, 'div', 'fam-mid');
+      const name = el(mid, 'input', 'fam-call'); name.placeholder = 'দাদু, নানু, আম্মু…'; name.value = person.call || '';
+      name.addEventListener('change', () => { person.call = name.value.trim(); persist(); });
+      const recs = el(mid, 'div', 'fam-recs');
+      recButton(recs, ids.call, `"${person.call || 'দাদু'}"`);
+      recButton(recs, ids.name, `"${person.call || 'দাদু'}র নাম …"`);
+      const side = el(row, 'div', 'fam-side');
+      btn(side, '↑', () => { if (i > 0) { list().splice(i - 1, 0, ...list().splice(i, 1)); save(); } });
+      btn(side, '↓', () => { if (i < list().length - 1) { list().splice(i + 1, 0, ...list().splice(i, 1)); save(); } });
+      btn(side, '🗑', async () => {
+        if (!confirm(`Remove ${person.call || 'this person'}?`)) return;
+        for (const k of Object.values(ids)) { await store.deleteRecording(k); audio.forget(k); }
+        list().splice(i, 1); save();
+      }, 'danger');
+    }
+  }
+  btn(fam, '+ Add a person', () => { list().push({ id: 'p' + Date.now().toString(36), call: '' }); save(); });
+  draw();
 }
 
 function section(root, title, note) {

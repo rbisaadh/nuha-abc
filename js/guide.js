@@ -8,7 +8,7 @@ import GLYPHS from '../data/glyphs.js';
 // digits side by side). `kind` is 'bn' (Bangla letters and digits) or 'en'.
 export function glyphGuide(text, kind = 'bn') {
   const chars = [...String(text)];
-  const table = kind === 'en' ? GLYPHS.digits : GLYPHS.bn;
+  const table = kind === 'en' ? GLYPHS.digits : kind === 'ar' ? GLYPHS.ar : GLYPHS.bn;
   const out = [];
   let x = 0;
   for (const ch of chars) {

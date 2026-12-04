@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BANGLA, BN_DIGITS } from '../data/bangla.js';
+import { ARABIC } from '../data/arabic.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -16,6 +17,7 @@ const jobs = [
   ...BANGLA.map(x => ({ ch: x.ch, font: 'BN' })),
   ...[...BN_DIGITS].map(ch => ({ ch, font: 'BN' })),
   ...'0123456789'.split('').map(ch => ({ ch, font: 'DIG' })),
+  ...ARABIC.map(x => ({ ch: x.ch, font: 'AR' })),
 ];
 
 const browser = await chromium.launch();
@@ -23,7 +25,8 @@ const page = await browser.newPage();
 await page.setContent(`<style>
 @font-face { font-family: BN; src: url(data:font/woff2;base64,${b64('fonts/bengali-500.woff2')}) format('woff2'); }
 @font-face { font-family: DIG; src: url(data:font/woff2;base64,${b64('fonts/nunito-700.woff2')}) format('woff2'); }
-</style><span style="font-family:BN">অ</span><span style="font-family:DIG">1</span>`);
+@font-face { font-family: AR; src: url(data:font/woff2;base64,${b64('fonts/arabic-500.woff2')}) format('woff2'); }
+</style><span style="font-family:BN">অ</span><span style="font-family:DIG">1</span><span style="font-family:AR">ب</span>`);
 await page.evaluate(() => document.fonts.ready);
 
 const out = await page.evaluate(jobs => {
@@ -35,11 +38,27 @@ const out = await page.evaluate(jobs => {
     ctx.clearRect(0, 0, S, S);
     ctx.font = `${FS}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#000';
-    const base = font === 'BN' ? S * 0.66 : S * 0.78;
+    const base = font === 'BN' ? S * 0.66 : font === 'AR' ? S * 0.6 : S * 0.78;
     ctx.fillText(ch, S / 2, base);
     const d = ctx.getImageData(0, 0, S, S).data;
     const g = new Uint8Array(S * S);
     for (let i = 0; i < S * S; i++) g[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+    // Separate blobs of ink (to bring back dots that thinning removes).
+    const comp = new Int32Array(S * S).fill(-1), blobs = [];
+    for (let i = 0; i < S * S; i++) {
+      if (!g[i] || comp[i] >= 0) continue;
+      const id = blobs.length, stack = [i], px = [];
+      comp[i] = id;
+      while (stack.length) {
+        const j = stack.pop(); px.push(j);
+        const x = j % S, y = (j / S) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const k = (y + dy) * S + x + dx;
+          if (x + dx >= 0 && x + dx < S && y + dy >= 0 && y + dy < S && g[k] && comp[k] < 0) { comp[k] = id; stack.push(k); }
+        }
+      }
+      blobs.push(px);
+    }
     // Zhang–Suen thinning
     const at = (x, y) => (x < 0 || y < 0 || x >= S || y >= S ? 0 : g[y * S + x]);
     let changed = true;
@@ -118,9 +137,21 @@ const out = await page.evaluate(jobs => {
       return best > eps ? [...rdp(p.slice(0, bi + 1), eps).slice(0, -1), ...rdp(p.slice(bi), eps)] : [a, b];
     };
     polys = polys.map(p => rdp(p, 1.2)).filter(p => len(p) > 6);
+    // A blob with no line through it (a dot, like the dots of ب ت ث or the
+    // dot under ড়): add it as a short dab across its middle.
+    blobs.forEach((px, id) => {
+      if (px.length < 150) return; // specks, and the small dots of the ◌ the font draws around a lone mark
+      if (polys.some(p => p.some(([x, y]) => comp[y * S + x] === id || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => comp[(y + dy) * S + x + dx] === id)))) return;
+      const xs = px.map(j => j % S), ys = px.map(j => (j / S) | 0);
+      const cx = xs.reduce((a, b) => a + b) / xs.length, cy = ys.reduce((a, b) => a + b) / ys.length;
+      const w = Math.max(4, (Math.max(...xs) - Math.min(...xs)) / 2 - 2);
+      polys.push([[Math.round(cx - w), Math.round(cy)], [Math.round(cx + w), Math.round(cy)]]);
+    });
     // Start with the stroke whose end is nearest the top-left (where she'd begin).
-    polys.forEach((p, k) => { if (p[p.length - 1][0] + p[p.length - 1][1] < p[0][0] + p[0][1]) polys[k] = p.reverse(); });
-    polys.sort((p, q) => (p[0][0] + p[0][1] * 1.5) - (q[0][0] + q[0][1] * 1.5));
+    // (Arabic is written right to left: there, start at the top-right.)
+    const sx = font === 'AR' ? -1 : 1;
+    polys.forEach((p, k) => { if (sx * p[p.length - 1][0] + p[p.length - 1][1] < sx * p[0][0] + p[0][1]) polys[k] = p.reverse(); });
+    polys.sort((p, q) => (sx * p[0][0] + p[0][1] * 1.5) - (sx * q[0][0] + q[0][1] * 1.5));
     const u = v => Math.round(((v - S / 2) / FS) * 1000 + 500) / 10;
     result[ch] = polys.map(p => p.map(([x, y]) => [u(x), u(y)]));
   }
@@ -128,8 +159,8 @@ const out = await page.evaluate(jobs => {
 }, jobs);
 await browser.close();
 
-const glyphs = { bn: {}, digits: {} };
-for (const { ch, font } of jobs) (font === 'DIG' ? glyphs.digits : glyphs.bn)[ch] = out[ch];
+const glyphs = { bn: {}, digits: {}, ar: {} };
+for (const { ch, font } of jobs) ({ DIG: glyphs.digits, AR: glyphs.ar, BN: glyphs.bn })[font][ch] = out[ch];
 writeFileSync(new URL('data/glyphs.js', ROOT), `// Made by tools/make-glyph-guides.mjs — do not edit by hand.\nexport default ${JSON.stringify(glyphs)};\n`);
 for (const { ch } of jobs) process.stdout.write(`${ch}:${out[ch].length} `);
 console.log('\nwrote data/glyphs.js');

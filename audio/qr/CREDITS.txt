@@ -1,0 +1,4 @@
+Recitation: Mishary Rashid Alafasy, verse-by-verse files from everyayah.com
+(Alafasy_128kbps), shared freely for learning the Qur'an.
+Text and Bangla meaning (Muhiuddin Khan) in data/duas.js: quran-json package
+(CC BY 4.0; Uthmani text from The Noble Qur'an Encyclopedia, Bangla via tanzil.net).

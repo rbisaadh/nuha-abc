@@ -30,15 +30,18 @@
 
   <section id="s-home" class="screen">
     <div class="home-grid">
-      <button class="card c-free" data-go="free"><span class="card-pic">✏️</span><span class="card-label">লিখি আর শুনি</span></button>
-      <button class="card c-quiz" data-go="quiz"><span class="card-pic">👂</span><span class="card-label">শুনে লিখি</span></button>
-      <button class="card c-words" data-go="words" id="card-words"><span class="card-pic">🐱</span><span class="card-label">শব্দ লিখি</span><span class="lock" id="words-lock">🔒</span></button>
-      <button class="card c-shapes" data-go="shapes"><span class="card-pic">🔺</span><span class="card-label">আকার আঁকি</span></button>
-      <button class="card c-bangla" data-go="bangla"><span class="card-pic bn-pic">অ আ</span><span class="card-label">বাংলা বর্ণ</span></button>
-      <button class="card c-num-en" data-go="numbers" data-lang="en"><span class="card-pic num-pic">123</span><span class="card-label">123 গুনি</span></button>
-      <button class="card c-num-bn" data-go="numbers" data-lang="bn"><span class="card-pic num-pic bn-pic">১২৩</span><span class="card-label">১২৩ গুনি</span></button>
-      <button class="card c-fruits" data-go="fruits"><span class="card-pic">🍎🥕</span><span class="card-label">ফল ও সবজি</span></button>
-      <button class="card c-stickers" data-go="stickers"><span class="card-pic">⭐</span><span class="card-label">আমার স্টিকার</span><span class="count" id="sticker-count"></span></button>
+      <button class="card c-free" data-go="free"><span class="card-pic"><img class="card-img" src="img/home/free.webp" alt="✏️" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">লিখি আর শুনি</span></button>
+      <button class="card c-quiz" data-go="quiz"><span class="card-pic"><img class="card-img" src="img/home/quiz.webp" alt="👂" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">শুনে লিখি</span></button>
+      <button class="card c-words" data-go="words" id="card-words"><span class="card-pic"><img class="card-img" src="img/home/words.webp" alt="🐱" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">শব্দ লিখি</span><span class="lock" id="words-lock">🔒</span></button>
+      <button class="card c-shapes" data-go="shapes"><span class="card-pic"><img class="card-img" src="img/home/shapes.webp" alt="🔺" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">আকার আঁকি</span></button>
+      <button class="card c-bangla" data-go="bangla"><span class="card-pic bn-pic hop-letters"><span style="--i:0">অ</span><span style="--i:1">আ</span></span><span class="card-label">বাংলা বর্ণ</span></button>
+      <button class="card c-num-en" data-go="numbers" data-lang="en"><span class="card-pic num-pic hop-letters"><span style="--i:0">1</span><span style="--i:1">2</span><span style="--i:2">3</span></span><span class="card-label">123 গুনি</span></button>
+      <button class="card c-num-bn" data-go="numbers" data-lang="bn"><span class="card-pic num-pic bn-pic hop-letters"><span style="--i:0">১</span><span style="--i:1">২</span><span style="--i:2">৩</span></span><span class="card-label">১২৩ গুনি</span></button>
+      <button class="card c-fruits" data-go="fruits"><span class="card-pic"><img class="card-img" src="img/fv/apple.webp" alt="🍎" draggable="false" onerror="this.replaceWith(this.alt)"><img class="card-img" src="img/fv/carrot.webp" alt="🥕" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">ফল ও সবজি</span></button>
+      <button class="card c-family" data-go="family"><span class="card-pic"><img class="card-img" src="img/home/family.webp" alt="👨‍👩‍👧" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">আমার পরিবার</span></button>
+      <button class="card c-arabic" data-go="arabic"><span class="card-pic ar-pic hop-letters" dir="rtl"><span style="--i:0">ا</span><span style="--i:1">ب</span><span style="--i:2">ت</span></span><span class="card-label">আরবি হরফ</span></button>
+      <button class="card c-duas" data-go="duas"><span class="card-pic"><img class="card-img" src="img/home/duas.webp" alt="🤲" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">দোয়া ও সূরা</span></button>
+      <button class="card c-stickers" data-go="stickers"><span class="card-pic"><img class="card-img" src="img/home/stickers.webp" alt="⭐" draggable="false" onerror="this.replaceWith(this.alt)"></span><span class="card-label">আমার স্টিকার</span><span class="count" id="sticker-count"></span></button>
     </div>
     <button id="btn-gear" class="gear" aria-label="Parent settings (press and hold)">⚙️</button>
     <div id="gear-ring"></div>
@@ -132,6 +135,37 @@
       <button class="page-btn" id="page-next">▶</button>
     </div>
     <div class="page-dots" id="page-dots"></div>
+  </section>
+
+  <section id="s-arabic" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="ar-replay">🔊</button>
+      <div class="ar-name-big" id="ar-name"></div>
+      <div class="ar-target" id="ar-target" dir="rtl"></div>
+    </header>
+    <div class="letter-strip ar-strip" id="ar-strip" dir="rtl"></div>
+    <div class="stage" id="ar-stage"><canvas id="pad-ar" class="pad"></canvas></div>
+  </section>
+
+  <section id="s-duas" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="dua-play">▶</button>
+      <div class="tabs" id="dua-tabs"><button data-tab="dua">দোয়া</button><button data-tab="sura">সূরা</button></div>
+    </header>
+    <div class="dua-strip" id="dua-strip"></div>
+    <div class="dua-card" id="dua-card"></div>
+  </section>
+
+  <section id="s-family" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="fam-replay">🔊</button>
+      <div class="fv-ask" id="fam-ask"></div>
+    </header>
+    <div class="fam-empty" id="fam-empty" hidden><img src="img/home/family.webp" alt="" draggable="false"><p>বাবা/মা, ⚙️ Parent settings এ পরিবারের ছবি আর নাম যোগ করো।</p></div>
+    <div class="fv-wrap"><div class="fv-cards fam-cards" id="fam-cards"></div></div>
   </section>
 
   <section id="s-parent" class="screen parent">

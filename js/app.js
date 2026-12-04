@@ -14,6 +14,9 @@ import { PaintArea } from './paint.js';
 import { setupBangla } from './bangla.js';
 import { setupNumbers } from './numbers.js';
 import { setupFruits } from './fruits.js';
+import { setupArabic } from './arabic.js';
+import { setupDuas } from './duas.js';
+import { setupFamily } from './family.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -55,7 +58,8 @@ const bubble = $('#bubble');
 let bubbleTimer = null;
 async function speak(...ids) {
   const flat = ids.flat();
-  const firstBn = flat.find(x => typeof x === 'string' && x.startsWith('bn/'));
+  // the first Bangla line that has text (titles and names have none)
+  const firstBn = flat.find(x => typeof x === 'string' && x.startsWith('bn/') && BN[x.slice(3)]);
   clearTimeout(bubbleTimer);
   if (firstBn) { bubble.textContent = BN[firstBn.slice(3)]; bubble.hidden = false; }
   await audio.say(flat);
@@ -632,15 +636,20 @@ enter.stickers = () => { stickerPage = 0; drawStickerPage(); };
 const shared = {
   $, speak, sleep, pick, still, confetti, music, DrawPad, traceTwice, maybeSticker, cheer, wiggle,
   data, persist, PRAISE, bn, drawStarsFor: el => { const n = data.progress.correctTotal % 5; el.textContent = '⭐'.repeat(n) + '☆'.repeat(5 - n); },
-  visit: () => visit,
+  visit: () => visit, store,
+  hasClip: async id => !!(await audio.preload([id]))[0],
 };
 enter.bangla = setupBangla(shared);
 enter.numbers = setupNumbers(shared);
 enter.fruits = setupFruits(shared);
+// round 3: আরবি হরফ, দোয়া ও সূরা, আমার পরিবার
+enter.arabic = setupArabic(shared);
+enter.duas = setupDuas(shared);
+enter.family = setupFamily(shared);
 
 // ---------- parent screen ----------
 enter.parent = () => renderParent($('#parent-body'), {
-  update, data, persist, rec, loadSamples, speak, audio, music, store, DrawPad,
+  update, shared, data, persist, rec, loadSamples, speak, audio, music, store, DrawPad,
   resetProgress: () => { data.progress = L.fresh(); persist(); },
 });
 

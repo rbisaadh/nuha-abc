@@ -1,6 +1,6 @@
 Pictures for ফল ও সবজি
 
-Moving pictures (*.webp): Noto Emoji animations by Google,
+Moving pictures (*.webp here and in img/home/): Noto Emoji animations by Google,
 https://googlefonts.github.io/noto-emoji-animation/ — licensed CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/).
 
