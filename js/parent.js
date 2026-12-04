@@ -114,6 +114,24 @@ export function renderParent(root, app) {
     <li>Open it from the home screen once while online. After that it works without internet.</li>
     <li>Tip: Settings → Accessibility → Guided Access lets you lock the iPad to this app.</li></ol>`);
 
+  // ---- version and updates ----
+  const up = app.update;
+  if (up) {
+    const vs = section(root, 'App version', 'The app updates itself when it is online. Updates only download what changed.');
+    const line = el(vs, 'p', 'update-line');
+    const btn = el(vs, 'button', 'btn');
+    btn.textContent = 'Check for update now';
+    const draw = () => {
+      if (!line.isConnected) { up.listeners.delete(draw); return; }
+      line.textContent = up.text();
+      if (up.state === 'downloading' && up.total) line.insertAdjacentHTML('beforeend', `<span class="bar-out"><span class="bar-in" style="width:${Math.round(100 * up.done / up.total)}%"></span></span>`);
+      btn.textContent = up.ready ? 'Start the new version now' : 'Check for update now';
+    };
+    up.listeners.add(draw); draw();
+    up.check();
+    btn.addEventListener('click', () => (up.ready ? location.reload() : up.check()));
+  }
+
   section(root, 'Pictures', 'Fruit and vegetable pictures: Noto Emoji animations by Google (CC BY 4.0) and Fluent Emoji by Microsoft (MIT).');
 }
 

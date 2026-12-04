@@ -69,6 +69,8 @@ let screen = 'start';
 let visit = 0; // changes every time a screen is opened; stale timers check it
 const enter = {};
 function show(name, opts = {}) {
+  // A new version is ready: take it now, while nothing is going on.
+  if (name === 'home' && update.ready) { location.reload(); return; }
   audio.stop();
   bubble.hidden = true;
   for (const o of ['#reveal', '#choose', '#sticker-pop']) $(o).hidden = true;
@@ -638,22 +640,64 @@ enter.fruits = setupFruits(shared);
 
 // ---------- parent screen ----------
 enter.parent = () => renderParent($('#parent-body'), {
-  data, persist, rec, loadSamples, speak, audio, music, store, DrawPad,
+  update, data, persist, rec, loadSamples, speak, audio, music, store, DrawPad,
   resetProgress: () => { data.progress = L.fresh(); persist(); },
 });
 
-// ---------- offline support ----------
+// ---------- offline support and updates ----------
+// The service worker (sw.js) downloads a new version in the background and
+// reports progress; once it has taken over, the page reloads at a calm moment
+// (start or home screen). The parent screen shows this state.
+const update = { state: 'checking', version: '', done: 0, total: 0, ready: false, reg: null, listeners: new Set() };
+update.emit = () => { window.__update = { ...update, listeners: undefined, reg: undefined }; update.listeners.forEach(f => f()); };
+update.check = async () => {
+  if (!update.reg) return;
+  update.state = 'checking'; update.emit();
+  try { await update.reg.update(); } catch { /* offline */ }
+  if (!update.reg.installing && !update.reg.waiting && !update.ready) { update.state = navigator.onLine ? 'current' : 'offline'; update.emit(); }
+};
+update.text = () => {
+  const v = update.version ? `Version ${update.version}` : 'Version: (first visit)';
+  const s = {
+    checking: 'checking for a new version…',
+    current: 'up to date ✓',
+    offline: 'offline — will check next time',
+    downloading: update.total ? `downloading the new version (${update.done} of ${update.total})…` : 'downloading the new version…',
+    installed: 'new version downloaded — switching…',
+    ready: 'new version ready — it starts when Nuha goes to the home screen',
+    failed: 'could not download the new version — it will try again',
+  }[update.state] || '';
+  return `${v} · ${s}`;
+};
+update.listeners.add(() => { const el = $('#app-version'); if (el) el.textContent = update.version ? `v ${update.version}` + (update.state === 'downloading' ? ' ↓' : '') : ''; });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-    .then(reg => reg.update())
-    .catch(e => console.warn('offline mode unavailable', e));
-  // A new version took over: reload once so the iPad shows it.
-  let reloaded = false;
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController && !reloaded && screen === 'start') { reloaded = true; location.reload(); }
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  sw.addEventListener('message', e => {
+    const m = e.data || {};
+    if (m.type === 'sw-version') update.version = m.version;
+    if (m.type === 'sw-progress' && m.version !== update.version) { update.state = 'downloading'; update.done = m.done; update.total = m.total; }
+    if (m.type === 'sw-ready' && m.version !== update.version) update.state = 'installed';
+    update.emit();
   });
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController) { sw.controller?.postMessage('version'); return; } // first install: nothing old to replace
+    update.ready = true; update.state = 'ready'; update.emit();
+    if (screen === 'start' || screen === 'home') location.reload();
+  });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    update.reg = reg;
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      update.state = 'downloading'; update.emit();
+      w?.addEventListener('statechange', () => { if (w.state === 'redundant' && !update.ready) { update.state = 'failed'; update.emit(); } });
+    });
+    sw.controller?.postMessage('version');
+    update.check();
+  }).catch(e => console.warn('offline mode unavailable', e));
+  // The iPad often brings back a sleeping app instead of starting it fresh.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') update.check(); });
 }
 
 // For automated tests only.
-window.__app = { data, rec, show, L };
+window.__app = { data, rec, show, L, update };
