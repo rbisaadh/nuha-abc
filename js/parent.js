@@ -113,6 +113,8 @@ export function renderParent(root, app) {
     <li>Tap the Share button (square with an arrow), then <b>Add to Home Screen</b>.</li>
     <li>Open it from the home screen once while online. After that it works without internet.</li>
     <li>Tip: Settings → Accessibility → Guided Access lets you lock the iPad to this app.</li></ol>`);
+
+  section(root, 'Pictures', 'Fruit and vegetable pictures: Noto Emoji animations by Google (CC BY 4.0) and Fluent Emoji by Microsoft (MIT).');
 }
 
 function section(root, title, note) {

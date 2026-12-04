@@ -320,22 +320,38 @@ async function traceDots(page, selector) {
   // ---- fruits & vegetables ----
   await page.click('[data-go=fruits]');
   await page.waitForFunction(() => window.__fvTarget && document.querySelectorAll('#fv-cards button').length === 3, null, { timeout: 8000 });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => [...document.querySelectorAll('#fv-cards img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 15000 });
+  ok(true, 'fruits: all three pictures load');
+  await page.waitForTimeout(700);
   await page.screenshot({ path: `${OUT}/18-fruits.png` });
   const fvT = await page.evaluate(() => window.__fvTarget);
+  const { FRUITS } = await import('../data/fruits.js');
+  const fvBn = Object.fromEntries(FRUITS.map(f => [f.en, f.bn]));
+  ok((await page.locator('#fv-ask').textContent()).includes(fvBn[fvT]), `fruits: the question is in Bangla (${fvBn[fvT]})`);
+  ok(await page.evaluate(() => { const r = document.querySelector('#fv-cards'); return r.scrollWidth > r.clientWidth + 50; }), 'fruits: the card row is wider than the screen');
+  // swipe the row with a finger-like drag
+  const rb = await page.locator('#fv-cards').boundingBox();
+  await page.evaluate(() => { document.querySelector('#fv-cards').scrollBy({ left: 400 }); });
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => document.querySelector('#fv-cards').scrollLeft > 100), 'fruits: the row scrolls');
+  await page.screenshot({ path: `${OUT}/18b-fruits-swiped.png` });
   await page.evaluate(() => { window.__saidLog = []; });
-  await page.click(`#fv-cards button:not([data-fv="${fvT}"])`);
-  await page.waitForFunction(() => window.__lastSaid === 'bn/look_again', null, { timeout: 20000 });
+  const wrongLoc = page.locator(`#fv-cards button:not([data-fv="${fvT}"])`).first();
+  await wrongLoc.scrollIntoViewIfNeeded();
+  await wrongLoc.click();
+  await page.waitForFunction(t => (window.__saidLog || []).join(' ').includes(`bn/look_again bn/which_here bn/fv_${t}`), fvT, { timeout: 25000 });
   const wrongFv = await page.locator('#fv-cards button.wrong').getAttribute('data-fv');
   const seq = (await page.evaluate(() => window.__saidLog)).join(' ');
-  ok(seq.includes(`bn/eta en/fv_${wrongFv} en/fv_${wrongFv} bn/er_bangla bn/fv_${wrongFv}`), `fruits: wrong card teaches "এটা ${wrongFv}, ${wrongFv} এর বাংলা …"`);
+  ok(seq.includes(`bn/eta bn/fv_${wrongFv} bn/fv_${wrongFv} bn/er_english en/fv_${wrongFv}`), `fruits: wrong card → "এটা ${fvBn[wrongFv]}, ${fvBn[wrongFv]} এর ইংরেজি ${wrongFv}"`);
   await page.screenshot({ path: `${OUT}/19-fruits-wrong.png` });
-  await page.waitForFunction(t => window.__saidLog.slice(-1)[0] === `en/fv_${t}`, fvT, { timeout: 20000 });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { window.__saidLog = []; });
-  await page.click(`#fv-cards button[data-fv="${fvT}"]`);
+  const rightLoc = page.locator(`#fv-cards button[data-fv="${fvT}"]`);
+  await rightLoc.scrollIntoViewIfNeeded();
+  await rightLoc.click();
   await page.waitForFunction(t => window.__fvTarget !== t, fvT, { timeout: 30000 });
-  ok((await page.evaluate(() => window.__saidLog)).join(' ').includes(`bn/yes en/fv_${fvT}`), 'fruits: right card → "হ্যাঁ! …" and the next one');
+  ok((await page.evaluate(() => window.__saidLog)).join(' ').includes(`bn/yes bn/fv_${fvT} bn/fv_${fvT} bn/er_english en/fv_${fvT}`), 'fruits: right card → "হ্যাঁ! … এর ইংরেজি …" and the next one');
+  ok(await page.evaluate(() => document.querySelector('#fv-cards').scrollLeft === 0), 'fruits: a new question starts at the first card');
   await page.click('#s-fruits .home-btn');
 
   const gear = await page.locator('#btn-gear').boundingBox();

@@ -215,10 +215,24 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 
 /* fruits & vegetables */
 .fv-ask { margin-left: 8px; font-size: clamp(28px, 4vmin, 40px); font-weight: 700; }
-.fv-ask b { font-family: var(--round); color: var(--pink); }
-.fv-cards { flex: 1; display: flex; gap: 4vmin; align-items: center; justify-content: center; }
-.fv-cards button { flex: 0 1 28vw; aspect-ratio: 1; max-height: 62vh; border-radius: 48px; background: #fff; font-size: clamp(120px, 22vmin, 230px); box-shadow: 0 14px 0 rgba(0,0,0,.08), 0 20px 40px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; animation: bounce-in .5s ease; }
+.fv-ask b { color: var(--pink); }
+/* A row of big cards she can swipe; each one snaps into place. */
+.fv-wrap { position: relative; flex: 1; display: flex; min-height: 0; }
+.fv-cards { flex: 1; display: flex; gap: 4vw; align-items: center; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 6vw; padding: 3vh 6vw 5vh; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; }
+.fv-cards::-webkit-scrollbar { display: none; }
+.fv-cards button { flex: 0 0 min(40vw, 62vh); aspect-ratio: 1; scroll-snap-align: center; border-radius: 52px; background: #fff; font-size: clamp(120px, 22vmin, 230px); box-shadow: 0 14px 0 rgba(0,0,0,.08), 0 20px 40px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh; animation: bounce-in .5s ease backwards; animation-delay: calc(var(--k, 0) * .12s); -webkit-user-select: none; user-select: none; }
+.fv-cards .pic { width: 72%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; animation: bob 2.4s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -.8s); }
+.fv-cards .pic.still { animation: floaty 2.8s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -.9s); }
+.fv-cards .pic img { width: 100%; height: 100%; object-fit: contain; transition: transform .15s; -webkit-touch-callout: none; pointer-events: none; }
+.fv-cards button:active .pic img { transform: scale(.92); }
 .fv-cards button small { font-size: clamp(26px, 4vmin, 40px); font-weight: 700; min-height: 1.3em; }
-.fv-cards button.right { background: #d8f6e8; transform: scale(1.08); transition: transform .3s; }
+.fv-cards button.right { background: #d8f6e8; }
+.fv-cards button.right .pic img { animation: hooray .9s ease; }
 .fv-cards button.wrong { background: #fff0f0; }
 .fv-cards button.wiggle { animation: wiggle .5s ease; }
+.fv-hint { position: absolute; right: 2vw; top: 50%; font-size: 54px; pointer-events: none; animation: nudge 1.2s ease-in-out infinite; transition: opacity .4s; }
+.fv-cards.swiped + .fv-hint { opacity: 0; }
+@keyframes bob { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4%) scale(1.03); } }
+@keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-5%) rotate(4deg); } }
+@keyframes hooray { 0% { transform: scale(1) rotate(0); } 40% { transform: scale(1.25) rotate(-10deg); } 70% { transform: scale(1.15) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes nudge { 0%, 100% { transform: translate(0, -50%); } 50% { transform: translate(-14px, -50%); } }

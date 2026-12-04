@@ -104,6 +104,7 @@ export const BN = {
   eta: 'নুহা, এটা',
   er_bangla: 'এর বাংলা',
   look_again: 'আবার খুঁজে দেখো!',
+  er_english: 'এর ইংরেজি',
 };
 
 // Lines said now and then after a right answer (never the same one twice in a row).

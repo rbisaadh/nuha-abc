@@ -4,7 +4,7 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const include = ['index.html', 'manifest.json', 'css', 'js', 'data', 'audio', 'icons', 'fonts'];
+const include = ['index.html', 'manifest.json', 'css', 'js', 'data', 'audio', 'icons', 'fonts', 'img'];
 const files = ['./'];
 function walk(p) {
   const s = statSync(p);

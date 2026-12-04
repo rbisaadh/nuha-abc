@@ -7,6 +7,7 @@ export const IPA = { a:'æ', b:'b', c:'k', d:'d', e:'ɛ', f:'fff', g:'ɡ', h:'h'
 const L = Object.keys(LETTERS);
 // BN lines from this key on were added in round 2.
 const R2_FROM = Object.keys(BN).indexOf('write_lead');
+const R2B_FROM = Object.keys(BN).indexOf('er_english');
 export const batches = {
   sounds: { sep: ' [long pause] ', items: L.map(l => [`en/sound_${l}`, `/${IPA[l]}/`]) },
   words:  { sep: ' [pause] ', lead: '[warmly] ', items: L.map(l => [`en/word_${l}`, `${l.toUpperCase()} ${l === 'x' ? 'as in' : 'for'} ${LETTERS[l].word}!`]) },
@@ -22,7 +23,9 @@ export const batches = {
   r2_en_num: { sep: '. ', end: '.', items: NUM_EN.slice(1).map((w, i) => [`en/num_${i + 1}`, w[0].toUpperCase() + w.slice(1)]) },
   r2_fv_en: { sep: '. ', end: '.', items: FRUITS.map(f => [`en/fv_${f.en}`, f.en[0].toUpperCase() + f.en.slice(1)]) },
   r2_fv_bn: { sep: '। ', end: '।', items: FRUITS.map(f => [`bn/fv_${f.en}`, f.bn]) },
-  r2_bn:  { sep: ' … ', lead: '[warmly] ', items: Object.entries(BN).slice(R2_FROM).map(([k, t]) => [`bn/${k}`, t]) },
+  r2_bn:  { sep: ' … ', lead: '[warmly] ', items: Object.entries(BN).slice(R2_FROM, R2B_FROM).map(([k, t]) => [`bn/${k}`, t]) },
+  // Fruits asked in Bangla: "পেঁয়াজ এর ইংরেজি onion".
+  r2b_bn: { sep: ' … ', lead: '[warmly] ', items: Object.entries(BN).slice(R2B_FROM).map(([k, t]) => [`bn/${k}`, t]) },
 };
 export const prompt = b => (b.lead || '') + b.items.map(i => i[1]).join(b.sep) + (b.end || '');
 const isMain = import.meta.url === `file://${process.argv[1]}`;

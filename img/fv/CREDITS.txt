@@ -1,0 +1,8 @@
+Pictures for ফল ও সবজি
+
+Moving pictures (*.webp): Noto Emoji animations by Google,
+https://googlefonts.github.io/noto-emoji-animation/ — licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
+
+banana, coconut, eggplant, chili (*.png): Fluent Emoji by Microsoft,
+https://github.com/microsoft/fluentui-emoji — MIT licence.
