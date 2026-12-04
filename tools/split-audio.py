@@ -10,11 +10,6 @@ import numpy as np
 
 SR = 44100
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ids = json.loads(subprocess.check_output(['node', '-e', '''
-import("./tools/voice-batches.mjs").then(m => console.log(JSON.stringify(
-  Object.fromEntries(Object.entries(m.batches).map(([k, b]) => [k, b.items.map(i => i[0])])))))
-'''], cwd=ROOT))
-
 WINDOWS = {
  'sounds': [(.4,2.093),(2.4,3.587),(3.76,5.013),(5.28,6.467),(6.72,8.56),(9.04,9.269),(9.68,10.64),(11.04,11.989),(12.4,13.36),(13.76,14.72),(15.12,16),(16.72,17.68),(18.48,19.36),(20.16,21.12),(21.6,22.4),(22.72,23.52),(23.92,24.8),(25.6,26.32),(27.04,27.76),(28.08,28.96),(29.36,30.366),(30.96,31.886),(32.08,32.949),(33.44,34.16),(34.64,35.349)],
  'words': [(1.48,2.4),(3.547,4.4),(5.64,6.48),(7.72,8.4),(9.547,10.48),(11.56,12.4),(13.547,14.48),(15.48,16.24),(17.82,18.48),(19.9,20.48),(21.72,22.64),(24,24.72),(26,26.72),(28.08,28.56),(30.32,30.96),(32.16,32.64),(34.24,34.8),(36.16,36.64),(38.08,38.72),(39.84,40.64),(42.12,42.56),(44.04,44.72),(46.08,46.64),(48.2,48.72),(50.2,50.64)],
@@ -55,16 +50,24 @@ def encode(y, out):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
                     '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-b:a', '64k', out], input=pcm, check=True)
 
-src = sys.argv[1]
-report = []
-for batch, wins in WINDOWS.items():
-    x = decode(os.path.join(src, f'{batch}.mp3'))
-    db, win = rms_db(x)
-    cuts = [0] + [quietest(db, win, a, b) for a, b in wins] + [len(x)]
-    names = ids[batch]
-    assert len(names) == len(cuts) - 1, (batch, len(names), len(cuts) - 1)
-    for name, s, e in zip(names, cuts, cuts[1:]):
-        y = trim(x[s:e])
-        encode(y, os.path.join(ROOT, 'audio', name + '.mp3'))
-        report.append(f'{name:16s} {len(y) / SR:5.2f}s')
-print('\n'.join(report))
+def load_ids():
+    return json.loads(subprocess.check_output(['node', '-e', '''
+import("./tools/voice-batches.mjs").then(m => console.log(JSON.stringify(
+  Object.fromEntries(Object.entries(m.batches).map(([k, b]) => [k, b.items.map(i => i[0])])))))
+'''], cwd=ROOT))
+
+if __name__ == '__main__':
+    ids = load_ids()
+    src = sys.argv[1]
+    report = []
+    for batch, wins in WINDOWS.items():
+        x = decode(os.path.join(src, f'{batch}.mp3'))
+        db, win = rms_db(x)
+        cuts = [0] + [quietest(db, win, a, b) for a, b in wins] + [len(x)]
+        names = ids[batch]
+        assert len(names) == len(cuts) - 1, (batch, len(names), len(cuts) - 1)
+        for name, s, e in zip(names, cuts, cuts[1:]):
+            y = trim(x[s:e])
+            encode(y, os.path.join(ROOT, 'audio', name + '.mp3'))
+            report.append(f'{name:16s} {len(y) / SR:5.2f}s')
+    print('\n'.join(report))

@@ -104,3 +104,38 @@ test('recognition is fast enough for an iPad', () => {
   console.log('ms per recognition', ms.toFixed(1));
   assert.ok(ms < 150);
 });
+
+test('X A S M Z: extra-messy versions still land in the top 2', () => {
+  const rand = rng(31337);
+  let ok = 0, total = 0; const misses = [];
+  for (const letter of ['x', 'a', 's', 'm', 'z']) {
+    for (const shape of BASE_SHAPES[letter]) for (let k = 0; k < 6; k++) {
+      const r = rec.rank(messy(shape, rand, 1.4));
+      total++;
+      if (r.slice(0, 2).some(x => x.letter === letter)) ok++; else misses.push(`${letter}->${r[0] && r[0].letter}`);
+    }
+  }
+  console.log('XASMZ top2', (ok / total).toFixed(3), misses);
+  assert.ok(ok / total >= 0.95, `${ok}/${total}`);
+});
+
+test('backwards S and Z are read as S and Z', () => {
+  const back = strokes => strokes.map(st => st.map(([x, y]) => [-x, y]));
+  assert.equal(rec.rank(back(BASE_SHAPES.s[0]))[0].letter, 's');
+  assert.equal(rec.rank(back(BASE_SHAPES.z[0]))[0].letter, 'z');
+});
+
+test('tracing the dots counts; a scribble in the corner does not', async () => {
+  const { makeDots, traceScore } = await import('../js/guide.js');
+  const A = BASE_SHAPES.a[0];
+  const dots = makeDots(A, 600, 600);
+  const R = 30;
+  // a wobbly trace over the same letter, fitted the same way
+  const fitted = makeDots(A, 600, 600, { gap: 3 });
+  const trace = [fitted.map(d => [d.x + 6, d.y - 5])];
+  assert.ok(traceScore(trace, dots, R).ok, 'good trace accepted');
+  const corner = [[[10, 10], [80, 30], [20, 90], [90, 90]]];
+  assert.ok(!traceScore(corner, dots, R).ok, 'corner scribble rejected');
+  const half = [fitted.slice(0, Math.floor(fitted.length / 3)).map(d => [d.x, d.y])];
+  assert.ok(!traceScore(half, dots, R).ok, 'a third of the letter is not enough');
+});

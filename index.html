@@ -32,6 +32,7 @@
       <button class="card c-free" data-go="free"><span class="card-pic">✏️</span><span class="card-label">লিখি আর শুনি</span></button>
       <button class="card c-quiz" data-go="quiz"><span class="card-pic">👂</span><span class="card-label">শুনে লিখি</span></button>
       <button class="card c-words" data-go="words" id="card-words"><span class="card-pic">🐱</span><span class="card-label">শব্দ লিখি</span><span class="lock" id="words-lock">🔒</span></button>
+      <button class="card c-shapes" data-go="shapes"><span class="card-pic">🔺</span><span class="card-label">আকার আঁকি</span></button>
       <button class="card c-stickers" data-go="stickers"><span class="card-pic">⭐</span><span class="card-label">আমার স্টিকার</span><span class="count" id="sticker-count"></span></button>
     </div>
     <button id="btn-gear" class="gear" aria-label="Parent settings (press and hold)">⚙️</button>
@@ -69,10 +70,29 @@
     <div class="boxes" id="word-boxes"></div>
   </section>
 
+  <section id="s-shapes" class="screen">
+    <header class="bar">
+      <button class="home-btn" data-go="home">🏠</button>
+      <button class="replay" id="shape-replay">🔊</button>
+      <div class="shape-target" id="shape-target"></div>
+      <div class="my-pictures" id="my-pictures"></div>
+    </header>
+    <div class="stage" id="shape-stage">
+      <canvas id="pad-shape" class="pad"></canvas>
+      <canvas id="paint-shape" class="pad paint" hidden></canvas>
+    </div>
+    <div class="crayons" id="crayons" hidden></div>
+  </section>
+
   <section id="s-stickers" class="screen">
     <header class="bar"><button class="home-btn" data-go="home">🏠</button></header>
     <h2 class="sticker-title">নুহার স্টিকার</h2>
-    <div class="sticker-book" id="sticker-book"></div>
+    <div class="book-wrap">
+      <button class="page-btn" id="page-prev">◀</button>
+      <div class="sticker-book" id="sticker-book"></div>
+      <button class="page-btn" id="page-next">▶</button>
+    </div>
+    <div class="page-dots" id="page-dots"></div>
   </section>
 
   <section id="s-parent" class="screen parent">

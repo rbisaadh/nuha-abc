@@ -1,4 +1,5 @@
-import { LETTERS, BN, STICKERS, clipId } from '../data/content.js';
+import { LETTERS, BN, STICKERS, STICKER_PAGES, CHEERS, clipId } from '../data/content.js';
+import { letterGuide } from './guide.js';
 import { Recognizer } from './recognizer.js';
 import { builtinTemplates } from './templates.js';
 import { DrawPad } from './canvas.js';
@@ -8,16 +9,23 @@ import * as L from './lessons.js';
 import * as store from './store.js';
 import { confetti } from './celebrate.js';
 import { renderParent } from './parent.js';
+import { SHAPES, SHAPE_ORDER, makeShapeRecognizer, checkShape, fitOutline, shapeSVG } from './shapes.js';
+import { PaintArea } from './paint.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const sound = clipId.sound, wordClip = clipId.word, bn = clipId.bn, cvc = clipId.cvc;
+const sound = clipId.sound, wordClip = clipId.word, bn = clipId.bn, cvc = clipId.cvc, name = clipId.name;
 const PRAISE = ['praise1', 'praise2', 'praise3', 'praise4'].map(bn);
 
 // ---------- saved data & recognizer ----------
 const data = store.load();
 if (!data.progress) data.progress = L.fresh();
+// Stickers from the first version that are no longer in the book: swap for new ones.
+data.progress.stickers = data.progress.stickers.map(st => (STICKERS.includes(st) ? st : null));
+for (let i = 0; i < data.progress.stickers.length; i++) {
+  if (!data.progress.stickers[i]) data.progress.stickers[i] = STICKERS.find(x => !data.progress.stickers.includes(x)) || STICKERS[0];
+}
 const persist = () => store.save(data);
 
 const rec = new Recognizer(builtinTemplates());
@@ -126,7 +134,7 @@ const pairHTML = l => `${l.toUpperCase()}<span class="small">${l}</span>`;
 function wordHTML(l) {
   const w = LETTERS[l].word;
   const i = w.indexOf(l);
-  return i < 0 ? w : `${w.slice(0, i)}<b>${l}</b>${w.slice(i + 1)}`;
+  return i < 0 ? w : `${w.slice(0, i)}<b class="hit">${i === 0 ? l.toUpperCase() : l}</b>${w.slice(i + 1)}`;
 }
 function showReveal(l) {
   $('#reveal-pair').innerHTML = pairHTML(l);
@@ -150,8 +158,8 @@ async function maybeSticker(v) {
   $('#sticker-pop').hidden = false;
   music.jingle.sticker();
   confetti(200);
-  await speak(bn('sticker'));
-  await sleep(900);
+  await speak(bn('sticker'), 500, bn(pick(CHEERS)));
+  await sleep(600);
   $('#sticker-pop').hidden = true;
 }
 $('#sticker-pop').addEventListener('click', () => { $('#sticker-pop').hidden = true; });
@@ -177,7 +185,7 @@ async function freeShow(letter, v) {
   $('#choose').hidden = true;
   showReveal(letter);
   music.jingle.pop();
-  await speak(bn('this_sound'), 150, sound(letter), 450, wordClip(letter));
+  await speak(...letterSpeech(letter), ...(Math.random() < 0.2 ? cheer() : []));
   if (!still(v)) return;
   await sleep(900);
   if (!still(v)) return;
@@ -216,8 +224,10 @@ async function freeDone(strokes) {
 }
 
 // ---------- the sound game: hear a sound, write the letter ----------
-const quiz = { target: null, misses: 0, busy: false, firstPrompt: true, warm: [] };
-const quizPad = new DrawPad($('#pad-quiz'), { onDone: strokes => quizDone(strokes) });
+const quiz = { target: null, misses: 0, busy: false, firstPrompt: true };
+const quizPad = new DrawPad($('#pad-quiz'), {
+  onDone: strokes => (quizPad.tracing ? quizPad.tracing(strokes) : quizDone(strokes)),
+});
 
 function drawStars() {
   const n = data.progress.correctTotal % 5;
@@ -231,6 +241,7 @@ enter.quiz = v => {
 };
 
 // Warm-up: "Nuha, write these letters!" — three boxes, each with its letter shown.
+// A mistake in a box shows guiding dots in that box, traced twice.
 function startWarmup(v) {
   const wrap = $('#warmup');
   wrap.innerHTML = ''; wrap.classList.add('show');
@@ -243,31 +254,81 @@ function startWarmup(v) {
     col.innerHTML = `<div class="label">${l.toUpperCase()}</div><div class="box"><canvas></canvas></div>`;
     wrap.appendChild(col);
     const box = col.querySelector('.box');
+    const boxDone = async strokes => {
+      pad.enabled = false; box.classList.add('done');
+      learn(l, strokes);
+      music.jingle.boxDone();
+      const finished = ++done === letters.length; // decide now: another box may finish while we speak
+      await speak(sound(l), 350, wordClip(l));
+      if (finished && still(v)) {
+        confetti(); music.jingle.success();
+        await speak(pick(PRAISE));
+        await sleep(500);
+        if (still(v)) nextQuestion(v);
+      }
+    };
     const pad = new DrawPad(box.querySelector('canvas'), {
       idleMs: 1000,
       onDone: async strokes => {
-        const res = rec.check(strokes, l);
-        if (res.ok) {
-          pad.enabled = false; box.classList.add('done');
-          learn(l, strokes);
-          music.jingle.boxDone();
-          const finished = ++done === letters.length; // decide now: another box may finish while we speak
-          await speak(sound(l), 350, wordClip(l));
-          if (finished && still(v)) {
-            confetti(); music.jingle.success();
-            await speak(pick(PRAISE));
-            await sleep(500);
-            if (still(v)) nextQuestion(v);
-          }
-        } else {
-          music.jingle.tryAgain(); wiggle(box);
-          pad.clear();
-          speak(bn('again'));
-        }
+        if (pad.tracing) return pad.tracing(strokes);
+        if (rec.check(strokes, l).ok) return boxDone(strokes);
+        music.jingle.tryAgain(); wiggle(box);
+        const traced = await traceTwice(pad, letterGuide(l), v);
+        if (traced && still(v)) boxDone(traced);
       },
     });
   });
   speak(bn('warmup_prompt'));
+}
+
+// Show guiding dots on a pad; she traces them twice. Resolves with her last
+// trace (or null if she left the screen).
+function traceTwice(pad, guideStrokes, v, prompt = bn('trace_dots')) {
+  return new Promise(resolve => {
+    let left = 2;
+    pad.clear(); pad.setDots(guideStrokes); pad.enabled = true;
+    window.__tracePad = pad; // for automated tests
+    speak(prompt);
+    const myVisit = v;
+    pad.tracing = async strokes => {
+      if (!still(myVisit)) { pad.tracing = null; return resolve(null); }
+      const sc = pad.traceScore();
+      window.__lastTrace = sc;
+      if (!sc.ok) {
+        // Still on the dots but not finished: let her carry on.
+        if (sc.onPath >= 0.6 && sc.covered >= 0.2) return;
+        music.jingle.tryAgain(); pad.clear(); speak(prompt);
+        return;
+      }
+      left--;
+      music.jingle.boxDone();
+      if (left > 0) {
+        pad.enabled = false;
+        await sleep(700);
+        pad.clear(); pad.enabled = true;
+        speak(bn('trace_again'));
+        return;
+      }
+      pad.tracing = null;
+      pad.lastDots = pad.dots;
+      pad.setDots(null);
+      resolve(strokes);
+    };
+  });
+}
+
+// "P এর উচ্চারণ হবে /p/ … আর P for pen!"
+const letterLine = l => [name(l), 100, bn('er_uccharon'), 150, sound(l), 450, bn('ar'), 100, wordClip(l)];
+const letterSpeech = l => [bn('this_sound'), 150, sound(l), 500, ...letterLine(l)];
+
+// Sometimes add a personal cheer after a right answer.
+let lastCheer = null;
+function cheer() {
+  if (data.progress.correctTotal % 5 === 4) return [600, bn('sticker_soon')];
+  if (Math.random() > 0.25) return [];
+  const c = pick(CHEERS.filter(x => x !== lastCheer));
+  lastCheer = c;
+  return [600, bn(c)];
 }
 
 async function nextQuestion(v) {
@@ -279,7 +340,8 @@ async function nextQuestion(v) {
   quiz.target = L.pickNext(data.progress);
   quiz.misses = 0; quiz.busy = false;
   window.__quizTarget = quiz.target;
-  quizPad.clear(); quizPad.setGuide(null); quizPad.enabled = true;
+  quizPad.tracing = null;
+  quizPad.clear(); quizPad.setDots(null); quizPad.enabled = true;
   wiggle($('#quiz-replay'));
   if (quiz.firstPrompt) { quiz.firstPrompt = false; await speak(bn('quiz_prompt'), 300, sound(quiz.target)); }
   else await speak(sound(quiz.target));
@@ -287,43 +349,43 @@ async function nextQuestion(v) {
 
 $('#quiz-replay').addEventListener('click', () => { if (quiz.target) speak(sound(quiz.target)); });
 
+async function quizWin(t, strokes, v) {
+  quiz.busy = true; quizPad.enabled = false;
+  let out = {};
+  if (quiz.misses === 0) out = L.record(data.progress, t, true);
+  else data.progress.correctTotal++; // right after tracing still counts towards stickers
+  learn(t, strokes);
+  persist();
+  drawStars();
+  confetti(); music.jingle.success();
+  showReveal(t);
+  await speak(pick(PRAISE), 300, ...letterLine(t), ...cheer());
+  if (!still(v)) return;
+  await sleep(700);
+  hideReveal();
+  await maybeSticker(v);
+  drawStars();
+  await maybeWordsOpened();
+  return nextQuestion(v);
+}
+
 async function quizDone(strokes) {
   if (quiz.busy || !quiz.target) return;
   const v = visit, t = quiz.target;
   const res = rec.check(strokes, t);
   window.__lastCheck = res;
-  if (res.ok) {
-    quiz.busy = true; quizPad.enabled = false;
-    const out = L.record(data.progress, t, quiz.misses === 0);
-    // Right after a miss still counts towards stickers (it just isn't "known" yet).
-    if (quiz.misses > 0) data.progress.correctTotal++;
-    learn(t, strokes);
-    persist();
-    drawStars();
-    confetti(); music.jingle.success();
-    showReveal(t);
-    await speak(pick(PRAISE), 300, sound(t), 450, wordClip(t));
-    if (!still(v)) return;
-    await sleep(700);
-    hideReveal();
-    await maybeSticker(v);
-    drawStars();
-    if (out.newLetter) await maybeWordsOpened();
-    return nextQuestion(v);
-  }
-  quizPad.clear();
-  if (res.unclear) {
-    music.jingle.tryAgain(); wiggle($('#quiz-stage'));
-    return speak(bn('again'));
-  }
+  if (res.ok) return quizWin(t, strokes, v);
+  // One mistake: show the dots of the letter we asked for, trace it twice.
+  quiz.busy = true;
   quiz.misses++;
+  L.record(data.progress, t, false); persist();
   music.jingle.tryAgain(); wiggle($('#quiz-stage'));
-  if (quiz.misses >= 2) {
-    // Show the letter faintly so she can trace it and still win.
-    quizPad.setGuide(t.toUpperCase());
-    return speak(bn('almost'), 200, sound(t), 400, wordClip(t));
-  }
-  return speak(bn('almost'), 200, sound(t));
+  quizPad.clear();
+  await speak(bn('almost'), 200, sound(t));
+  if (!still(v)) return;
+  quiz.busy = false;
+  const traced = await traceTwice(quizPad, letterGuide(t), v);
+  if (traced && still(v)) quizWin(t, traced, v);
 }
 
 // ---------- word game: c-a-t ----------
@@ -384,19 +446,150 @@ async function wordFinished(v, w) {
 $('#words-replay').addEventListener('click', () => { if (wordsState.word) speak(...sayWordSounds(wordsState.word.word)); });
 $('#words-next').addEventListener('click', () => nextWord(visit));
 
-// ---------- sticker book ----------
-enter.stickers = () => {
+// ---------- shapes: draw it, then colour it in ----------
+const shapeRec = makeShapeRecognizer();
+const shapeState = { target: null, busy: false };
+const shapePad = new DrawPad($('#pad-shape'), {
+  idleMs: 1200,
+  onDone: strokes => (shapePad.tracing ? shapePad.tracing(strokes) : shapeDone(strokes)),
+});
+const CRAYONS = ['#ff4d6d', '#ff9f1c', '#ffd23f', '#3ccf8e', '#2d9cdb', '#9b5de5'];
+const painter = new PaintArea($('#paint-shape'), {
+  onProgress: f => { window.__paintFilled = f; if (f >= 0.7 && shapeState.coloring) finishColoring(visit); },
+});
+{
+  const row = $('#crayons');
+  CRAYONS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.style.background = c; b.dataset.color = c;
+    if (i === 0) b.classList.add('sel');
+    b.addEventListener('click', () => {
+      painter.color = c; music.jingle.pop();
+      row.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+    });
+    row.appendChild(b);
+  });
+  const done = document.createElement('button');
+  done.className = 'done-btn'; done.textContent = '✓'; done.id = 'paint-done';
+  done.addEventListener('click', () => { if (shapeState.coloring) finishColoring(visit); });
+  row.appendChild(done);
+}
+
+function drawMyPictures() {
+  $('#my-pictures').innerHTML = (data.pictures || []).slice(-6).map(src => `<img src="${src}" alt="">`).join('');
+}
+
+enter.shapes = v => { drawMyPictures(); nextShape(v); };
+
+function nextShape(v) {
+  if (!still(v)) return;
+  const i = (data.progress.shapeIdx || 0) % SHAPE_ORDER.length;
+  const t = SHAPE_ORDER[i];
+  shapeState.target = t; shapeState.busy = false; shapeState.coloring = false;
+  window.__shapeTarget = t;
+  $('#shape-target').innerHTML = shapeSVG(t, '#ffd6e5', 84);
+  $('#paint-shape').hidden = true; $('#crayons').hidden = true;
+  shapePad.tracing = null; shapePad.clear(); shapePad.setDots(null); shapePad.enabled = true;
+  speak(bn(`draw_${t}`));
+}
+$('#shape-replay').addEventListener('click', () => { if (shapeState.target) speak(bn(`draw_${shapeState.target}`)); });
+
+async function shapeDone(strokes) {
+  if (shapeState.busy) return;
+  const v = visit, t = shapeState.target;
+  const res = checkShape(shapeRec, strokes, t);
+  window.__lastShape = res;
+  if (res.ok) return shapeWin(t, strokes, v);
+  shapeState.busy = true;
+  music.jingle.tryAgain(); wiggle($('#shape-stage'));
+  shapePad.clear();
+  await sleep(300);
+  shapeState.busy = false;
+  const traced = await traceTwice(shapePad, [SHAPES[t].outline], v, bn('shape_trace'));
+  if (traced && still(v)) shapeWin(t, traced, v, true);
+}
+
+async function shapeWin(t, strokes, v, fromDots = false) {
+  shapeState.busy = true; shapePad.enabled = false;
+  confetti(); music.jingle.success();
+  // Snap to a clean shape where she drew it (at least a comfortable size to colour).
+  const W = shapePad.w, H = shapePad.h;
+  let box;
+  if (fromDots) {
+    const xs = shapePad.lastDots.map(d => d.x), ys = shapePad.lastDots.map(d => d.y);
+    box = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  } else {
+    const pts = strokes.flat();
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    box = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  }
+  const minSide = Math.min(W, H) * 0.6;
+  let [bx, by, bw, bh] = box;
+  if (Math.max(bw, bh) < minSide) { const cx = bx + bw / 2, cy = by + bh / 2; const k = minSide / Math.max(bw, bh, 1); bw *= k; bh *= k; bx = cx - bw / 2; by = cy - bh / 2; }
+  bx = Math.max(10, Math.min(bx, W - bw - 10)); by = Math.max(10, Math.min(by, H - bh - 10));
+  bw = Math.min(bw, W - 20); bh = Math.min(bh, H - 20);
+  const outline = fitOutline(t, bx, by, bw, bh);
+  shapePad.clear(); shapePad.setDots(null);
+  $('#paint-shape').hidden = false;
+  painter.start(outline);
+  painter.enabled = false;
+  await speak(pick(PRAISE));
+  if (!still(v)) return;
+  $('#crayons').hidden = false;
+  painter.enabled = true;
+  shapeState.coloring = true;
+  speak(bn('color_it'));
+}
+
+async function finishColoring(v) {
+  if (!shapeState.coloring) return;
+  shapeState.coloring = false; painter.enabled = false;
+  $('#crayons').hidden = true;
+  confetti(160); music.jingle.success();
+  data.pictures = (data.pictures || []).concat(painter.thumbnail()).slice(-12);
+  data.progress.shapeIdx = (data.progress.shapeIdx || 0) + 1;
+  data.progress.correctTotal++;
+  persist(); drawMyPictures();
+  await speak(bn('shape_done'), ...cheer());
+  if (!still(v)) return;
+  await maybeSticker(v);
+  await sleep(600);
+  nextShape(v);
+}
+
+// ---------- sticker book: 2 pages (fun things, food) ----------
+let stickerPage = 0;
+function drawStickerPage() {
   const book = $('#sticker-book');
-  const have = data.progress.stickers;
-  const slots = Math.max(20, Math.ceil((have.length + 1) / 5) * 5);
+  const have = new Set(data.progress.stickers);
   book.innerHTML = '';
-  for (let i = 0; i < slots; i++) {
+  book.classList.remove('turn'); void book.offsetWidth; book.classList.add('turn');
+  for (const st of STICKER_PAGES[stickerPage]) {
     const d = document.createElement('div');
-    d.className = 'sticker' + (have[i] ? '' : ' empty');
-    d.textContent = have[i] || '⭐';
+    d.className = 'sticker' + (have.has(st) ? '' : ' empty');
+    d.textContent = have.has(st) ? st : '?';
     book.appendChild(d);
   }
-};
+  $('#page-dots').innerHTML = STICKER_PAGES.map((_, i) => `<span class="${i === stickerPage ? 'on' : ''}"></span>`).join('');
+  $('#page-prev').style.visibility = stickerPage > 0 ? 'visible' : 'hidden';
+  $('#page-next').style.visibility = stickerPage < STICKER_PAGES.length - 1 ? 'visible' : 'hidden';
+}
+function turnPage(d) {
+  const n = Math.max(0, Math.min(STICKER_PAGES.length - 1, stickerPage + d));
+  if (n !== stickerPage) { stickerPage = n; music.jingle.pop(); drawStickerPage(); }
+}
+$('#page-prev').addEventListener('click', () => turnPage(-1));
+$('#page-next').addEventListener('click', () => turnPage(1));
+{
+  let x0 = null;
+  const book = $('#sticker-book');
+  book.addEventListener('pointerdown', e => { x0 = e.clientX; });
+  book.addEventListener('pointerup', e => {
+    if (x0 !== null && Math.abs(e.clientX - x0) > 60) turnPage(e.clientX < x0 ? 1 : -1);
+    x0 = null;
+  });
+}
+enter.stickers = () => { stickerPage = 0; drawStickerPage(); };
 
 // ---------- parent screen ----------
 enter.parent = () => renderParent($('#parent-body'), {
@@ -406,7 +599,15 @@ enter.parent = () => renderParent($('#parent-body'), {
 
 // ---------- offline support ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline mode unavailable', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(reg => reg.update())
+    .catch(e => console.warn('offline mode unavailable', e));
+  // A new version took over: reload once so the iPad shows it.
+  let reloaded = false;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded && screen === 'start') { reloaded = true; location.reload(); }
+  });
 }
 
 // For automated tests only.

@@ -30,6 +30,7 @@ export function renderParent(root, app) {
     const mine = new Set(keys || []);
     group(voices, 'Bangla instructions', Object.keys(BN).map(k => [clipId.bn(k), BN[k]]), mine, app);
     group(voices, 'Letter sounds', PHONICS_ORDER.map(l => [clipId.sound(l), `${l.toUpperCase()} ${l} — the sound ${LETTERS[l].sound}`]), mine, app);
+    group(voices, 'Letter names (A, B, C…)', Object.keys(LETTERS).map(l => [clipId.name(l), `${l.toUpperCase()}`]), mine, app);
     group(voices, '“A for apple”', Object.keys(LETTERS).map(l => [clipId.word(l), `${l.toUpperCase()} for ${LETTERS[l].word}`]), mine, app);
     group(voices, 'Words', WORDS.map(w => [clipId.cvc(w.word), `${w.word} ${w.emoji}`]), mine, app);
   });

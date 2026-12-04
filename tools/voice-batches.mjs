@@ -7,7 +7,10 @@ export const batches = {
   sounds: { sep: ' [long pause] ', items: L.map(l => [`en/sound_${l}`, `/${IPA[l]}/`]) },
   words:  { sep: ' [pause] ', lead: '[warmly] ', items: L.map(l => [`en/word_${l}`, `${l.toUpperCase()} ${l === 'x' ? 'as in' : 'for'} ${LETTERS[l].word}!`]) },
   cvc:    { sep: ' [pause] ', items: WORDS.map(w => [`en/cvc_${w.word}`, `${w.word}!`]) },
-  bn:     { sep: ' [pause] ', lead: '[warmly] ', items: Object.entries(BN).map(([k, t]) => [`bn/${k}`, t]) },
+  bn:     { sep: ' [pause] ', lead: '[warmly] ', items: Object.entries(BN).slice(0, 16).map(([k, t]) => [`bn/${k}`, t]) },
+  // Round 1 additions (to generate when ElevenLabs is signed in again)
+  r1_en:  { sep: ' [long pause] ', items: [...L.map(l => [`en/name_${l}`, `${l.toUpperCase()}.`]), ['en/word_p', 'P for pen!']] },
+  r1_bn:  { sep: ' [pause] ', lead: '[warmly] ', items: Object.entries(BN).slice(16).map(([k, t]) => [`bn/${k}`, t]) },
 };
 export const prompt = b => (b.lead || '') + b.items.map(i => i[1]).join(b.sep);
 const isMain = import.meta.url === `file://${process.argv[1]}`;

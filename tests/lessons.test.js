@@ -4,8 +4,16 @@ import * as L from '../js/lessons.js';
 import { PHONICS_ORDER, WORDS, LETTERS, BN } from '../data/content.js';
 import { rng } from '../js/templates.js';
 
-test('starts with s a t p', () => {
-  assert.deepEqual(L.active(L.fresh()), ['s', 'a', 't', 'p']);
+test('all 26 letters are in play from the start', () => {
+  assert.equal(L.active(L.fresh()).length, 26);
+  const old = { ...L.fresh(), unlocked: 4 }; // progress saved by the first version
+  assert.equal(L.active(old).length, 26);
+});
+
+test('she meets every letter within the first 40 questions', () => {
+  const p = L.fresh(); const r = rng(9); const seen = new Set();
+  for (let i = 0; i < 40; i++) { const l = L.pickNext(p, r); seen.add(l); L.record(p, l, i % 3 !== 0); }
+  assert.equal(seen.size, 26);
 });
 
 test('never asks the same letter twice in a row', () => {
@@ -18,9 +26,9 @@ test('never asks the same letter twice in a row', () => {
   }
 });
 
-test('a missed letter comes back soon', () => {
+test('a missed letter comes back soon, even while new letters are left', () => {
   const p = L.fresh(); const r = rng(2);
-  for (let i = 0; i < 12; i++) L.record(p, L.pickNext(p, r), true);
+  for (let i = 0; i < 5; i++) L.record(p, L.pickNext(p, r), true);
   L.record(p, 'a', false);
   const next3 = [L.pickNext(p, r)];
   L.record(p, next3[0], true); next3.push(L.pickNext(p, r));
@@ -46,17 +54,13 @@ test('stickers every 5 right answers', () => {
   assert.deepEqual(got.map((g, i) => g ? i + 1 : 0).filter(Boolean), [5, 10]);
 });
 
-test('available words only use letters she has met', () => {
-  const p = L.fresh(); p.unlocked = 8; // s a t p i n m d
-  for (const l of L.active(p)) p.letters[l] = { box: 3, due: 0, right: 3, wrong: 0 };
-  const words = L.availableWords(p).map(w => w.word);
-  assert.ok(words.length > 0);
-  for (const w of words) for (const ch of w) assert.ok(L.active(p).includes(ch), `${w} uses ${ch}`);
+test('words list is never empty', () => {
+  assert.ok(L.availableWords(L.fresh()).length > 0);
 });
 
 test('content is complete', () => {
   assert.equal(Object.keys(LETTERS).length, 26);
   assert.equal(new Set(PHONICS_ORDER).size, 26);
   for (const w of WORDS) { assert.equal(w.word.length, 3); assert.ok(w.emoji); }
-  for (const t of Object.values(BN)) assert.ok(t.includes('নুহা') || t.startsWith('এবার'), t);
+  for (const t of Object.values(BN)) assert.ok(t.trim().length > 0, 'empty line');
 });

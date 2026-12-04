@@ -24,7 +24,7 @@ export const LETTERS = {
   m: { sound: '/m/', word: 'moon', emoji: '🌙' },
   n: { sound: '/n/', word: 'nest', emoji: '🪺' },
   o: { sound: '/o/', word: 'octopus', emoji: '🐙' },
-  p: { sound: '/p/', word: 'pig', emoji: '🐷' },
+  p: { sound: '/p/', word: 'pen', emoji: '🖊️' },
   q: { sound: '/kw/', word: 'queen', emoji: '👸' },
   r: { sound: '/r/', word: 'rabbit', emoji: '🐰' },
   s: { sound: '/s/', word: 'sun', emoji: '☀️' },
@@ -69,7 +69,28 @@ export const BN = {
   word_blend:   'এবার একসাথে বলো…',
   sticker:      'ইয়েএ! নুহা, তুমি একটা নতুন স্টিকার পেয়েছো!',
   words_open:   'নুহা, এখন তুমি শব্দও লিখতে পারবে!',
+  er_uccharon:  'এর উচ্চারণ হবে…',
+  ar:           'আর',
+  sticker_soon: 'নুহা, আরেকটু লিখলেই স্টিকার পাবে!',
+  tell_papa:    'নুহা, পাপাকে বলো তুমি পেরেছো!',
+  tell_ma:      'নুহা, মাকে বলো তুমি পেরেছো!',
+  eat_well:     'Good job নুহা! আজকে কিন্তু বেশি করে খেতে হবে!',
+  trace_dots:   'নুহা, ডট এর উপর দিয়ে লিখো তো!',
+  trace_again:  'আরেকবার, ডট এর উপর দিয়ে!',
+  color_it:     'এবার রং করো!',
+  shape_done:   'কি সুন্দর হয়েছে নুহা!',
+  shape_trace:  'নুহা, ডট এর উপর দিয়ে আঁকো তো!',
+  draw_circle:   'নুহা, একটা circle আঁকো তো! circle মানে গোল।',
+  draw_square:   'নুহা, একটা square আঁকো তো! square মানে চারকোনা।',
+  draw_triangle: 'নুহা, একটা triangle আঁকো তো! triangle মানে তিনকোনা।',
+  draw_rectangle:'নুহা, একটা rectangle আঁকো তো! লম্বা চারকোনা।',
+  draw_diamond:  'নুহা, একটা diamond আঁকো তো!',
+  draw_star:     'নুহা, একটা star আঁকো তো! star মানে তারা।',
+  draw_heart:    'নুহা, একটা heart আঁকো তো! heart মানে লাভ।',
 };
+
+// Lines said now and then after a right answer (never the same one twice in a row).
+export const CHEERS = ['tell_papa', 'tell_ma', 'eat_well'];
 
 // English sound clips are audio/en/sound_<letter>.mp3, "A for apple" are
 // audio/en/word_<letter>.mp3, and blended words are audio/en/cvc_<word>.mp3.
@@ -77,6 +98,7 @@ export const clipId = {
   sound: l => `en/sound_${l}`,
   word: l => `en/word_${l}`,
   cvc: w => `en/cvc_${w}`,
+  name: l => `en/name_${l}`,
   bn: id => `bn/${id}`,
 };
 
@@ -97,8 +119,14 @@ export function fallbackText(id) {
     const l = name.slice(5);
     return { text: `${l.toUpperCase()} for ${LETTERS[l].word}`, lang: 'en-US' };
   }
+  if (name.startsWith('name_')) return { text: name.slice(5).toUpperCase(), lang: 'en-US' };
   if (name.startsWith('cvc_')) return { text: name.slice(4), lang: 'en-US' };
   return { text: '', lang: 'en-US' };
 }
 
-export const STICKERS = ['🦄', '🌈', '⭐', '🐼', '🦋', '🍦', '🎈', '🐬', '🌸', '🚀', '🧸', '🐥', '🍭', '🦁', '👑', '🎀', '🐢', '🌻', '🍓', '🐨'];
+// Sticker book: page 1 is animals and fun things, page 2 is food.
+export const STICKER_PAGES = [
+  ['🦄', '🌈', '⭐', '🐼', '🦋', '🎈', '🐬', '🌸', '🚀', '🧸', '🐥', '🦁', '👑', '🎀', '🐢', '🌻', '🐨', '🐰', '🦒', '🐙'],
+  ['🍔', '🍟', '🍕', '🌭', '🍩', '🧁', '🍪', '🍿', '🥤', '🌮', '🍗', '🍦', '🥞', '🧇', '🍫', '🍰', '🥨', '🍉', '🍓', '🧃'],
+];
+export const STICKERS = STICKER_PAGES.flat();

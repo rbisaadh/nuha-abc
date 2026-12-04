@@ -1,7 +1,7 @@
 // Offline support: on install, save every file listed in precache.json.
 // After that, files come from the saved copy first (so it works with no internet).
 // Bump VERSION when publishing a new version of the app.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `nuha-phonics-${VERSION}`;
 
 self.addEventListener('install', e => {

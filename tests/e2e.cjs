@@ -25,6 +25,20 @@ async function draw(page, selector, strokes) {
   }
 }
 
+// Trace the guiding dots currently shown (strokes split at each "start" dot).
+async function traceDots(page, selector) {
+  const dots = await page.evaluate(() => window.__tracePad.dots.map(d => ({ x: d.x, y: d.y, start: d.start })));
+  const box = await page.locator(selector).boundingBox();
+  const strokes = [];
+  for (const d of dots) { if (d.start || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([box.x + d.x, box.y + d.y]); }
+  for (const s of strokes) {
+    await page.mouse.move(s[0][0], s[0][1]); await page.mouse.down();
+    for (const [x, y] of s.slice(1)) await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.up();
+  }
+  return dots.length;
+}
+
 (async () => {
   const { BASE_SHAPES } = await import('../js/templates.js');
   const browser = await chromium.launch();
@@ -92,31 +106,42 @@ async function draw(page, selector, strokes) {
   await page.waitForFunction(() => window.__quizTarget, null, { timeout: 15000 });
   await page.screenshot({ path: `${OUT}/6-quiz.png` });
 
-  for (let q = 0; q < 5; q++) {
+  const asked = new Set();
+  for (let q = 0; q < 6; q++) {
     const target = await page.evaluate(() => window.__quizTarget);
-    // First answer wrong on purpose once, to see the "almost" path.
+    asked.add(target);
     if (q === 0) {
+      // A wrong answer: guiding dots appear, she traces them twice.
       const wrong = target === 'o' ? 'x' : 'o';
       await draw(page, '#pad-quiz', BASE_SHAPES[wrong][0]);
       await page.waitForFunction(() => window.__lastCheck, null, { timeout: 5000 });
       ok(!(await page.evaluate(() => window.__lastCheck.ok)), `wrong letter (${wrong} for ${target}) is not accepted`);
-      await page.evaluate(() => { window.__lastCheck = null; });
-      await page.waitForTimeout(300);
+      await page.waitForFunction(() => window.__tracePad && window.__tracePad.dots.length > 0, null, { timeout: 15000 });
+      await page.screenshot({ path: `${OUT}/6b-quiz-dots.png` });
+      ok(true, `guiding dots shown for ${target.toUpperCase()}`);
+      for (let k = 0; k < 2; k++) {
+        await page.evaluate(() => { window.__lastTrace = null; });
+        await traceDots(page, '#pad-quiz');
+        await page.waitForFunction(() => window.__lastTrace && window.__lastTrace.ok, null, { timeout: 8000 });
+        await page.waitForTimeout(900);
+      }
+      ok(true, 'traced the dots twice');
+    } else {
+      const shapes = BASE_SHAPES[target];
+      await draw(page, '#pad-quiz', shapes[q % 2 ? shapes.length - 1 : 0]);
+      await page.waitForFunction(() => window.__lastCheck, null, { timeout: 5000 });
+      const res = await page.evaluate(() => window.__lastCheck);
+      ok(res.ok, `quiz: wrote ${target} → accepted`);
+      if (q === 1) await page.screenshot({ path: `${OUT}/7-quiz-right.png` });
     }
-    // Use her "small" letter form when there is one, to test both cases.
-    const shapes = BASE_SHAPES[target];
-    await draw(page, '#pad-quiz', shapes[shapes.length - 1]);
-    await page.waitForFunction(() => window.__lastCheck, null, { timeout: 5000 });
-    const res = await page.evaluate(() => window.__lastCheck);
-    ok(res.ok, `quiz: wrote ${target} → accepted`);
-    if (q === 0) await page.screenshot({ path: `${OUT}/7-quiz-right.png` });
     await page.evaluate(() => { window.__lastCheck = null; });
-    await page.waitForFunction(t => window.__quizTarget !== t || !document.querySelector('#sticker-pop').hidden, target, { timeout: 20000 });
+    await page.waitForFunction(t => window.__quizTarget !== t || !document.querySelector('#sticker-pop').hidden, target, { timeout: 30000 });
     if (!(await page.locator('#sticker-pop').isHidden())) {
       await page.screenshot({ path: `${OUT}/8-sticker.png` });
-      await page.waitForFunction(t => window.__quizTarget !== t, target, { timeout: 20000 });
+      await page.waitForFunction(t => window.__quizTarget !== t, target, { timeout: 30000 });
     }
   }
+  ok([...asked].some(l => !'satp'.includes(l)) || asked.size >= 5, `letters beyond s a t p are asked: ${[...asked].join(' ')}`);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nuha-phonics-v1')).progress);
   ok(saved.correctTotal >= 5, `progress saved (${saved.correctTotal} right)`);
   ok(saved.stickers.length >= 1, `sticker earned (${saved.stickers.join('')})`);
@@ -135,10 +160,51 @@ async function draw(page, selector, strokes) {
   ok(true, `word game: wrote "${word}"`);
   await page.screenshot({ path: `${OUT}/9-word-done.png` });
 
-  // ---- sticker book & parent ----
+  // ---- shapes ----
   await page.click('#s-words .home-btn');
+  await page.click('[data-go=shapes]');
+  const { SHAPES } = await import('../js/shapes.js');
+  for (let n = 0; n < 2; n++) {
+    const t = await page.evaluate(() => window.__shapeTarget);
+    if (n === 0) {
+      await draw(page, '#pad-shape', SHAPES[t].drawings[0]);
+    } else {
+      // wrong shape first: dots, traced twice
+      const wrong = t === 'star' ? 'circle' : 'star';
+      await draw(page, '#pad-shape', SHAPES[wrong].drawings[0]);
+      await page.waitForFunction(() => window.__tracePad && window.__tracePad.dots.length > 0 && window.__shapeTarget, null, { timeout: 15000 });
+      await page.screenshot({ path: `${OUT}/12b-shape-dots.png` });
+      for (let k = 0; k < 2; k++) {
+        await page.evaluate(() => { window.__lastTrace = null; });
+        await traceDots(page, '#pad-shape');
+        await page.waitForFunction(() => window.__lastTrace && window.__lastTrace.ok, null, { timeout: 8000 });
+        await page.waitForTimeout(900);
+      }
+      ok(true, `shape ${t}: wrong drawing → traced the dots twice`);
+    }
+    await page.waitForSelector('#crayons:not([hidden])', { timeout: 15000 });
+    ok(true, `shape ${t} accepted, colouring starts`);
+    // paint: pick a colour and scribble across the shape
+    await page.click('#crayons button:nth-child(4)');
+    const pb = await page.locator('#paint-shape').boundingBox();
+    for (let row = 0.1; row < 0.95; row += 0.06) {
+      await page.mouse.move(pb.x + pb.width * 0.05, pb.y + pb.height * row); await page.mouse.down();
+      await page.mouse.move(pb.x + pb.width * 0.95, pb.y + pb.height * row, { steps: 6 }); await page.mouse.up();
+    }
+    if (n === 0) await page.screenshot({ path: `${OUT}/12-shape-paint.png` });
+    await page.waitForFunction(t => window.__shapeTarget !== t, t, { timeout: 30000 });
+    const filled = await page.evaluate(() => window.__paintFilled);
+    ok(filled >= 0.7, `coloured ${Math.round(filled * 100)}% → next shape`);
+  }
+
+  // ---- sticker book & parent ----
+  await page.click('#s-shapes .home-btn');
   await page.click('[data-go=stickers]');
   await page.screenshot({ path: `${OUT}/10-stickers.png` });
+  await page.click('#page-next');
+  await page.waitForTimeout(400);
+  ok(await page.locator('#page-dots span.on').evaluate(e => [...e.parentNode.children].indexOf(e)) === 1, 'sticker book turns to page 2 (food)');
+  await page.screenshot({ path: `${OUT}/10b-stickers-food.png` });
   await page.click('#s-stickers .home-btn');
   const gear = await page.locator('#btn-gear').boundingBox();
   await page.mouse.move(gear.x + 20, gear.y + 20); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();

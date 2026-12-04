@@ -2,6 +2,8 @@
 // Once a Pencil is used, touches are ignored (so a resting palm doesn't draw).
 // When she stops writing for a moment, onDone(strokes) is called.
 
+import { makeDots, coveredDots, traceScore } from './guide.js';
+
 const COLORS = ['#ff5d8f', '#7b5cff', '#00b3a6', '#ff9f1c', '#2d9cdb'];
 
 export class DrawPad {
@@ -16,7 +18,9 @@ export class DrawPad {
     this.penSeen = false;
     this.timer = null;
     this.enabled = true;
-    this.guide = null; // { text } faint letter to trace over (hint)
+    this.guide = null;      // { text } faint letter (unused by default)
+    this.dotStrokes = null; // strokes of a letter/shape to show as guiding dots
+    this.dots = [];
 
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', e => this.down(e));
@@ -34,8 +38,22 @@ export class DrawPad {
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.w = r.width; this.h = r.height;
+    if (this.dotStrokes) this.dots = makeDots(this.dotStrokes, r.width, r.height);
     this.redraw();
   }
+
+  // Show guiding dots for these strokes (null to remove them).
+  setDots(strokes) {
+    this.dotStrokes = strokes;
+    this.dots = strokes ? makeDots(strokes, this.w || 300, this.h || 300) : [];
+    this.redraw();
+  }
+
+  dotRadius() { return Math.max(18, Math.min(this.w || 300, this.h || 300) * 0.06); }
+
+  // How well the current drawing traces the dots.
+  traceScore() { return traceScore(this.strokes, this.dots, this.dotRadius()); }
 
   pos(e) {
     const r = this.canvas.getBoundingClientRect();
@@ -101,6 +119,16 @@ export class DrawPad {
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(this.guide.text, w / 2, h / 2 + h * 0.03);
       c.restore();
+    }
+    if (this.dots.length) {
+      const cov = coveredDots(this.strokes, this.dots, this.dotRadius());
+      const r = Math.max(5, Math.min(w, h) * 0.014);
+      this.dots.forEach((d, i) => {
+        c.beginPath();
+        c.arc(d.x, d.y, d.start ? r * 2 : r, 0, Math.PI * 2);
+        c.fillStyle = cov[i] ? '#3ccf8e' : d.start ? '#ff9f1c' : '#b9a8f5';
+        c.fill();
+      });
     }
     c.lineCap = 'round'; c.lineJoin = 'round';
     c.lineWidth = Math.max(8, Math.min(w, h) * 0.035);
