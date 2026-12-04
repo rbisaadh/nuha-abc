@@ -102,31 +102,19 @@ export const clipId = {
   bn: id => `bn/${id}`,
 };
 
-// Only used if there is no recording and no audio file: spellings that make
-// the iPad's built-in voice say the letter's sound rather than its name.
-const SOUND_SPELLING = {
-  a: 'ah', b: 'buh', c: 'kuh', d: 'duh', e: 'eh', f: 'fff', g: 'guh', h: 'huh', i: 'ih',
-  j: 'juh', k: 'kuh', l: 'lll', m: 'mmm', n: 'nnn', o: 'aw', p: 'puh', q: 'kwuh', r: 'rrr',
-  s: 'sss', t: 'tuh', u: 'uh', v: 'vvv', w: 'wuh', x: 'ks', y: 'yuh', z: 'zzz',
-};
-
-// What the browser's built-in voice says if an audio file is missing.
-export function fallbackText(id) {
-  const [lang, name] = id.split('/');
-  if (lang === 'bn') return { text: BN[name] || '', lang: 'bn-BD' };
-  if (name.startsWith('sound_')) return { text: SOUND_SPELLING[name.slice(6)], lang: 'en-US' };
-  if (name.startsWith('word_')) {
-    const l = name.slice(5);
-    return { text: `${l.toUpperCase()} for ${LETTERS[l].word}`, lang: 'en-US' };
-  }
-  if (name.startsWith('name_')) return { text: name.slice(5).toUpperCase(), lang: 'en-US' };
-  if (name.startsWith('cvc_')) return { text: name.slice(4), lang: 'en-US' };
-  return { text: '', lang: 'en-US' };
-}
-
 // Sticker book: page 1 is animals and fun things, page 2 is food.
 export const STICKER_PAGES = [
   ['🦄', '🌈', '⭐', '🐼', '🦋', '🎈', '🐬', '🌸', '🚀', '🧸', '🐥', '🦁', '👑', '🎀', '🐢', '🌻', '🐨', '🐰', '🦒', '🐙'],
   ['🍔', '🍟', '🍕', '🌭', '🍩', '🧁', '🍪', '🍿', '🥤', '🌮', '🍗', '🍦', '🥞', '🧇', '🍫', '🍰', '🥨', '🍉', '🍓', '🧃'],
 ];
 export const STICKERS = STICKER_PAGES.flat();
+
+// Every clip the app can play (used by tests to check no file is missing).
+export function allClipIds() {
+  const L = Object.keys(LETTERS);
+  return [
+    ...Object.keys(BN).map(clipId.bn),
+    ...L.map(clipId.sound), ...L.map(clipId.word), ...L.map(clipId.name),
+    ...WORDS.map(w => clipId.cvc(w.word)),
+  ];
+}

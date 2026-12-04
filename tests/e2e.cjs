@@ -46,6 +46,12 @@ async function traceDots(page, selector) {
   await ctx.addInitScript(() => {
     // Headless browser has no voices: finish "speaking" quickly.
     window.speechSynthesis.speak = u => setTimeout(() => u.onend && u.onend(), 30);
+    // Lets a test make clips go silent and never report their end (as on a stuck iPad).
+    const realStart = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (!window.__stuckAudio) return realStart.apply(this, a); };
+    window.__usedIpadVoice = false;
+    const realSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+    window.speechSynthesis.speak = u => { window.__usedIpadVoice = true; realSpeak(u); };
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -70,6 +76,23 @@ async function traceDots(page, selector) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/3-free-reveal.png` });
   await page.waitForSelector('#reveal', { state: 'hidden', timeout: 15000 });
+  ok(await page.evaluate(() => window.__app && document.querySelector('#pad-free') && window.__freeReady()), 'the writing box is back after the letter');
+
+  // Tapping the letter card goes straight back to writing.
+  await page.evaluate(() => { window.__lastRead = null; });
+  await draw(page, '#pad-free', BASE_SHAPES.m[0]);
+  await page.waitForSelector('#reveal', { state: 'visible', timeout: 5000 });
+  await page.click('#reveal');
+  await page.waitForSelector('#reveal', { state: 'hidden', timeout: 2000 });
+  ok(await page.evaluate(() => window.__freeReady()), 'tapping the card brings the writing box back at once');
+
+  // Sound that gets stuck must not freeze free play.
+  await page.evaluate(() => { window.__stuckAudio = true; window.__lastRead = null; });
+  await draw(page, '#pad-free', BASE_SHAPES.o[0]);
+  await page.waitForSelector('#reveal', { state: 'visible', timeout: 5000 });
+  await page.waitForSelector('#reveal', { state: 'hidden', timeout: 20000 });
+  ok(await page.evaluate(() => window.__freeReady()), 'with stuck sound the writing box still comes back');
+  await page.evaluate(() => { window.__stuckAudio = false; });
 
   await page.evaluate(() => { window.__lastRead = null; });
   await draw(page, '#pad-free', [[[0, 0], [0, 100]]]); // a plain line: I or l?
@@ -104,6 +127,8 @@ async function traceDots(page, selector) {
   }
   ok(true, 'all warm-up letters accepted');
   await page.waitForFunction(() => window.__quizTarget, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__lastSaid === `en/sound_${window.__quizTarget}`, null, { timeout: 15000 });
+  ok(true, 'after the warm-up the letter sound is played');
   await page.screenshot({ path: `${OUT}/6-quiz.png` });
 
   const asked = new Set();
@@ -213,6 +238,7 @@ async function traceDots(page, selector) {
   await page.screenshot({ path: `${OUT}/11-parent.png`, fullPage: true });
   ok(await page.locator('.pg').count() === 26, 'parent screen shows all 26 letters');
 
+  ok(!(await page.evaluate(() => window.__usedIpadVoice)), 'the iPad voice was never used');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await browser.close();
   console.log(failures ? `${failures} FAILED` : 'ALL PASSED');

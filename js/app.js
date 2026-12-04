@@ -180,18 +180,39 @@ enter.free = () => {
   speak(bn('free_prompt'));
 };
 
+let freeSkip = null; // tapping the letter card skips back to writing
 async function freeShow(letter, v) {
   freeBusy = true; freePad.enabled = false;
   $('#choose').hidden = true;
   showReveal(letter);
   music.jingle.pop();
-  await speak(...letterSpeech(letter), ...(Math.random() < 0.2 ? cheer() : []));
-  if (!still(v)) return;
-  await sleep(900);
-  if (!still(v)) return;
-  hideReveal();
-  freePad.clear(); freePad.enabled = true; freeBusy = false;
+  const skipped = new Promise(r => { freeSkip = r; });
+  try {
+    await Promise.race([
+      (async () => {
+        await speak(...letterSpeech(letter), ...(Math.random() < 0.2 ? cheer() : []));
+        await sleep(900);
+      })(),
+      skipped,
+    ]);
+  } finally {
+    freeSkip = null;
+    // Whatever happens with the sound, the writing box always comes back.
+    if (still(v)) {
+      audio.stop();
+      hideReveal();
+      freePad.clear(); freePad.enabled = true; freeBusy = false;
+    }
+  }
 }
+window.__freeReady = () => freePad.enabled && !freeBusy && $('#reveal').hidden; // for automated tests
+$('#reveal').addEventListener('click', () => { if (screen === 'free' && freeSkip) freeSkip(); });
+// Tapping beside the "which one?" letters closes them and lets her write again.
+$('#choose').addEventListener('click', e => {
+  if (screen !== 'free' || e.target.closest('button')) return;
+  $('#choose').hidden = true; audio.stop();
+  freePad.clear(); freePad.enabled = true; freeBusy = false;
+});
 
 async function freeDone(strokes) {
   if (freeBusy) return;
@@ -218,9 +239,9 @@ async function freeDone(strokes) {
   freeBusy = true;
   music.jingle.tryAgain();
   wiggle($('#pad-free').parentElement);
-  await speak(bn('again'));
-  if (!still(v)) return;
-  freePad.clear(); freeBusy = false;
+  try { await speak(bn('again')); } finally {
+    if (still(v)) { freePad.clear(); freePad.enabled = true; freeBusy = false; }
+  }
 }
 
 // ---------- the sound game: hear a sound, write the letter ----------
@@ -343,11 +364,13 @@ async function nextQuestion(v) {
   quizPad.tracing = null;
   quizPad.clear(); quizPad.setDots(null); quizPad.enabled = true;
   wiggle($('#quiz-replay'));
-  if (quiz.firstPrompt) { quiz.firstPrompt = false; await speak(bn('quiz_prompt'), 300, sound(quiz.target)); }
-  else await speak(sound(quiz.target));
+  // The sound twice, so she can really hear it.
+  const t = quiz.target;
+  if (quiz.firstPrompt) { quiz.firstPrompt = false; await speak(bn('quiz_prompt'), 300, sound(t), 700, sound(t)); }
+  else await speak(sound(t), 700, sound(t));
 }
 
-$('#quiz-replay').addEventListener('click', () => { if (quiz.target) speak(sound(quiz.target)); });
+$('#quiz-replay').addEventListener('click', () => { if (quiz.target) speak(sound(quiz.target), 700, sound(quiz.target)); });
 
 async function quizWin(t, strokes, v) {
   quiz.busy = true; quizPad.enabled = false;

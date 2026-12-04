@@ -1,10 +1,10 @@
 // Plays the spoken clips. Order of preference for each clip:
 //   1. the parent's own recording (saved on this iPad), then
 //   2. the bundled file audio/<id>.mp3, then
-//   3. the iPad's built-in voice (a last resort; it may not speak Bangla).
+// A clip with no file is skipped (the caption still shows). The iPad's own
+// voice is never used: on iPad it takes over the sound and stops our clips.
 // Background music is turned down while anyone is speaking.
 
-import { fallbackText } from '../data/content.js';
 import * as store from './store.js';
 
 let ctx = null;
@@ -54,36 +54,36 @@ export function forget(id) { cache.delete(id); }
 
 export function preload(ids) { return Promise.all(ids.map(id => load(id).catch(() => null))); }
 
-function playBuffer(buf) {
-  return new Promise(resolve => {
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(ctx.destination);
-    src.onended = () => { if (current === src) current = null; resolve(); };
-    current = src;
-    src.start(0);
-  });
+// Wake the sound up if iPad paused it (another app, a phone call, the screen locking).
+async function wake() {
+  if (!ctx || ctx.state === 'running') return;
+  try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))]); } catch (e) { /* ignore */ }
 }
 
-function speakFallback(id) {
+// Resolves when the clip ends, or a little after it should have ended:
+// a clip that never reports its end must never freeze the game.
+export function playBuffer(buf, c = ctx) {
   return new Promise(resolve => {
-    const { text, lang } = fallbackText(id);
-    if (!text || !('speechSynthesis' in window)) return resolve();
-    const voices = speechSynthesis.getVoices();
-    const voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2)));
-    if (lang.startsWith('bn') && !voice) return resolve(); // no Bangla voice: stay quiet
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang; if (voice) u.voice = voice; u.rate = 0.85;
-    u.onend = resolve; u.onerror = resolve;
-    speechSynthesis.speak(u);
-    setTimeout(resolve, 6000);
+    let finished = false;
+    const src = c.createBufferSource();
+    const done = () => {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      if (current === src) current = null;
+      resolve();
+    };
+    const timer = setTimeout(() => { try { src.stop(); } catch (e) { /* not started */ } done(); }, (buf.duration + 0.5) * 1000);
+    src.buffer = buf;
+    src.connect(c.destination);
+    src.onended = done;
+    current = src;
+    try { src.start(0); } catch (e) { done(); }
   });
 }
 
 export function stop() {
   seqToken++;
   if (current) { try { current.stop(); } catch (e) { /* already stopped */ } current = null; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
 // Play clips one after another. Each item is a clip id, or a number = pause in ms.
@@ -99,13 +99,19 @@ export async function say(...items) {
       if (typeof item === 'number') { await new Promise(r => setTimeout(r, item)); continue; }
       const buf = await load(item);
       if (token !== seqToken) return;
-      if (buf) await playBuffer(buf); else await speakFallback(item);
+      if (!buf) continue; // no clip for this one: the caption shows instead
+      await wake();
+      if (token !== seqToken) return;
+      await playBuffer(buf);
       window.__lastSaid = item; // used by automated tests
     }
   } finally {
     if (token === seqToken) emit('speakEnd');
   }
 }
+
+// A touch is allowed to restart sound on iPad.
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => { wake(); }, true);
 
 export function isSpeaking() { return !!current; }
 
