@@ -132,7 +132,8 @@ async function traceDots(page, selector) {
   await page.screenshot({ path: `${OUT}/6-quiz.png` });
 
   const asked = new Set();
-  for (let q = 0; q < 6; q++) {
+  const fxHeard = new Set();
+  for (let q = 0; q < 5; q++) {
     const target = await page.evaluate(() => window.__quizTarget);
     asked.add(target);
     if (q === 0) {
@@ -157,6 +158,7 @@ async function traceDots(page, selector) {
       await page.waitForFunction(() => window.__lastCheck, null, { timeout: 5000 });
       const res = await page.evaluate(() => window.__lastCheck);
       ok(res.ok, `quiz: wrote ${target} → accepted`);
+      fxHeard.add(await page.evaluate(() => window.__lastFx));
       if (q === 1) await page.screenshot({ path: `${OUT}/7-quiz-right.png` });
     }
     await page.evaluate(() => { window.__lastCheck = null; });
@@ -166,6 +168,18 @@ async function traceDots(page, selector) {
       await page.waitForFunction(t => window.__quizTarget !== t, target, { timeout: 30000 });
     }
   }
+  // After 5 questions: back to the 3 warm-up boxes, with new letters.
+  await page.waitForFunction(() => window.__warmups === 2 && document.querySelectorAll('#warmup .box').length === 3, null, { timeout: 30000 });
+  const labels2 = await page.locator('#warmup .label').allTextContents();
+  ok(labels2.join() !== labels.join(), `after 5 questions the warm-up comes back with new letters: ${labels2.join(' ')}`);
+  await page.screenshot({ path: `${OUT}/8b-warmup-again.png` });
+  for (let i = 0; i < labels2.length; i++) {
+    await draw(page, `#warmup .col:nth-child(${i + 1}) canvas`, BASE_SHAPES[labels2[i].toLowerCase()][0]);
+    await page.waitForSelector(`#warmup .col:nth-child(${i + 1}) .box.done`, { timeout: 5000 });
+  }
+  await page.waitForFunction(() => window.__quizTarget, null, { timeout: 20000 });
+  ok(true, 'after the second warm-up the questions start again');
+  ok(fxHeard.size >= 2, `right answers get different sounds: ${[...fxHeard].join(' ')}`);
   ok([...asked].some(l => !'satp'.includes(l)) || asked.size >= 5, `letters beyond s a t p are asked: ${[...asked].join(' ')}`);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nuha-phonics-v1')).progress);
   ok(saved.correctTotal >= 5, `progress saved (${saved.correctTotal} right)`);
@@ -174,7 +188,9 @@ async function traceDots(page, selector) {
   // ---- word game (parent unlocks it) ----
   await page.click('#s-quiz .home-btn');
   await page.evaluate(() => { window.__app.data.settings.wordsUnlocked = true; window.__app.show('home'); });
+  const t0 = await page.evaluate(() => window.__track);
   await page.click('[data-go=words]');
+  ok(await page.evaluate(t => window.__track !== t, t0), 'a new tune starts in a new section');
   await page.waitForFunction(() => window.__word);
   const word = await page.evaluate(() => window.__word);
   for (let i = 0; i < 3; i++) {

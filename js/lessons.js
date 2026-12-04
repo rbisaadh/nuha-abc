@@ -78,8 +78,10 @@ export function availableWords(p, settings = {}) {
   return list.length ? list : WORDS;
 }
 
-export function warmupLetters(p, n = 3, rand = Math.random) {
-  const pool = active(p).slice();
+// Letters for the warm-up boxes. `avoid` = last round's letters, so each round is new.
+export function warmupLetters(p, n = 3, rand = Math.random, avoid = []) {
+  let pool = active(p).filter(l => !avoid.includes(l));
+  if (pool.length < n) pool = active(p).slice();
   const out = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   return out;

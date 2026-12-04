@@ -85,6 +85,7 @@ document.addEventListener('click', e => {
     return;
   }
   music.jingle.pop();
+  if (b.dataset.go !== 'home' && b.dataset.go !== 'parent') music.next(); // a new tune for each section
   show(b.dataset.go);
 });
 
@@ -245,7 +246,8 @@ async function freeDone(strokes) {
 }
 
 // ---------- the sound game: hear a sound, write the letter ----------
-const quiz = { target: null, misses: 0, busy: false, firstPrompt: true };
+const ROUND = 5; // questions per round, then the 3 warm-up boxes again
+const quiz = { target: null, misses: 0, busy: false, firstPrompt: true, asked: 0, lastWarmup: [] };
 const quizPad = new DrawPad($('#pad-quiz'), {
   onDone: strokes => (quizPad.tracing ? quizPad.tracing(strokes) : quizDone(strokes)),
 });
@@ -256,7 +258,7 @@ function drawStars() {
 }
 
 enter.quiz = v => {
-  quiz.firstPrompt = true;
+  quiz.lastWarmup = [];
   drawStars();
   startWarmup(v);
 };
@@ -268,7 +270,11 @@ function startWarmup(v) {
   wrap.innerHTML = ''; wrap.classList.add('show');
   $('#quiz-stage').classList.add('hidden');
   $('#quiz-replay').hidden = true;
-  const letters = L.warmupLetters(data.progress, 3);
+  quiz.target = null; quiz.asked = 0; quiz.firstPrompt = true;
+  window.__quizTarget = null; window.__warmups = (window.__warmups || 0) + 1;
+  quizPad.tracing = null; quizPad.enabled = false;
+  const letters = L.warmupLetters(data.progress, 3, Math.random, quiz.lastWarmup);
+  quiz.lastWarmup = letters;
   let done = 0;
   letters.forEach(l => {
     const col = document.createElement('div'); col.className = 'col';
@@ -359,7 +365,7 @@ async function nextQuestion(v) {
   $('#quiz-replay').hidden = false;
   hideReveal();
   quiz.target = L.pickNext(data.progress);
-  quiz.misses = 0; quiz.busy = false;
+  quiz.misses = 0; quiz.busy = false; quiz.asked++;
   window.__quizTarget = quiz.target;
   quizPad.tracing = null;
   quizPad.clear(); quizPad.setDots(null); quizPad.enabled = true;
@@ -389,6 +395,8 @@ async function quizWin(t, strokes, v) {
   await maybeSticker(v);
   drawStars();
   await maybeWordsOpened();
+  if (!still(v)) return;
+  if (quiz.asked >= ROUND) return startWarmup(v); // round finished: back to the 3 boxes
   return nextQuestion(v);
 }
 
