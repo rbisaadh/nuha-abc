@@ -1,7 +1,7 @@
 // Offline support: on install, save every file listed in precache.json.
 // After that, files come from the saved copy first (so it works with no internet).
 // Bump VERSION when publishing a new version of the app.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `nuha-phonics-${VERSION}`;
 
 self.addEventListener('install', e => {
@@ -9,7 +9,9 @@ self.addEventListener('install', e => {
     const cache = await caches.open(CACHE);
     const list = await (await fetch('precache.json', { cache: 'no-store' })).json();
     // Add one by one so a single missing file doesn't stop the rest.
-    await Promise.all(list.map(u => cache.add(u).catch(() => null)));
+    // cache: 'reload' skips the browser's own cache, so the new version
+    // never saves old copies of the files.
+    await Promise.all(list.map(u => cache.add(new Request(u, { cache: 'reload' })).catch(() => null)));
     self.skipWaiting();
   })());
 });
