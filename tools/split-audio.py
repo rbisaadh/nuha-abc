@@ -17,6 +17,7 @@ WINDOWS = {
  'cvc': [(.48,1.44),(2,2.8),(3.52,4.24),(4.8,5.6),(6.16,6.88),(7.6,8.48),(9.024,9.84),(10.267,11.2),(11.627,12.56),(13.248,14),(14.587,15.44),(16.064,16.88),(17.307,18.24),(18.747,19.6),(20.04,20.96),(21.568,22.32),(22.76,23.76),(24.2,25.12),(25.627,26.56),(27.08,28.08),(28.507,29.36),(29.947,30.8),(31.307,32.32),(32.827,33.68),(34.12,35.12),(35.547,36.56),(36.827,37.68)],
  'r1_en': [(.48,2.6),(3.12,5.36),(5.84,7.92),(8.4,10.4),(10.96,13.12),(13.6,15.44),(16.16,18.08),(18.8,20.72),(21.28,23.28),(23.84,25.8),(26.4,28.6),(28.96,30.92),(31.52,33.6),(34,36.12),(36.56,38.56),(39.12,41.28),(41.76,43.96),(44.32,46.48),(46.96,49),(49.44,51.6),(52.08,54.12),(54.64,56.8),(57.36,59.44),(60,62.08),(62.56,64.64),(65.16,67.28)],
  'r1_bn': [(1.48,1.84),(2.24,3.04),(5.76,6.144),(8.84,9.2),(11.96,12.32),(15.96,16.32),(18.64,19.024),(20.84,21.248),(22.32,22.64),(24.36,24.72),(27,27.344),(31.48,31.824),(36.08,36.4),(40.76,41.104),(44.88,45.2),(47.56,47.904),(51.68,52.08)],
+ 'r2_bn': [(.76,1.04),(2.0,2.06),(2.32,2.88),(7.44,7.5),(10.64,10.76),(12.8,12.92),(14.56,14.64),(16.4,16.46),(19.52,19.58),(21.28,21.813),(22.56,22.64),(23.76,24.267),(25.04,25.52)],
  'bn': [(3.36,3.744),(5.92,6.624),(8.72,9.36),(13.2,13.584),(15.52,16.16),(19.36,19.92),(21.76,22.126),(24.36,24.72),(25.88,26.24),(27.4,27.76),(29.92,30.24),(32.84,33.2),(35.68,36.24),(37.6,38.0),(41.52,41.824)],
 }
 
@@ -58,6 +59,103 @@ def load_ids():
 import("./tools/voice-batches.mjs").then(m => console.log(JSON.stringify(
   Object.fromEntries(Object.entries(m.batches).map(([k, b]) => [k, b.items.map(i => i[0])])))))
 '''], cwd=ROOT))
+
+def auto_cuts(x, n_items, floor=-38):
+    """Cut points at the n_items-1 longest silences (for batches with short separators)."""
+    db, win = rms_db(x)
+    sm = np.convolve(db, np.ones(3) / 3, mode='same')
+    quiet = sm < floor
+    runs, start = [], None
+    for i, q in enumerate(quiet):
+        if q and start is None: start = i
+        if (not q or i == len(quiet) - 1) and start is not None:
+            end = i if not q else i + 1
+            if start > 0 and end < len(quiet): runs.append((end - start, start, end))  # inner silences only
+            start = None
+    runs.sort(reverse=True)
+    pick = sorted(runs[:n_items - 1], key=lambda r: r[1])
+    if len(pick) < n_items - 1: raise SystemExit(f'only {len(pick)} gaps for {n_items} items')
+    shortest = min(r[0] for r in pick) * win / SR
+    return [0] + [((a + b) // 2) * win for _, a, b in pick] + [len(x)], shortest
+
+def speech_runs(x, floor=-40, min_gap=.09):
+    """(start, end) sample ranges of speech, split at silences of at least min_gap s."""
+    db, win = rms_db(x)
+    loud = np.convolve(db, np.ones(3) / 3, mode='same') > floor
+    runs, i, n = [], 0, len(loud)
+    while i < n:
+        if not loud[i]: i += 1; continue
+        j = i
+        while j < n:
+            if loud[j]: j += 1; continue
+            k = j
+            while k < n and not loud[k]: k += 1
+            if (k - j) * win / SR >= min_gap or k == n: break
+            j = k
+        runs.append((i * win, j * win)); i = j
+    return [r for r in runs if (r[1] - r[0]) / SR > .05]
+
+def align_cuts(x, texts):
+    """Group speech pieces into len(texts) items so each group's length best fits
+    its text length (dynamic programming). Returns cut points (samples)."""
+    runs = speech_runs(x)
+    weight = [len(t.replace(' ', '')) + 3 * len(t.split()) for t in texts]
+    total = sum(r[1] - r[0] for r in runs)
+    exp = [w / sum(weight) * total for w in weight]
+    R, T = len(runs), len(texts)
+    if R < T: raise SystemExit(f'only {R} speech pieces for {T} items')
+    INF = float('inf')
+    cost = [[INF] * (R + 1) for _ in range(T + 1)]; back = [[0] * (R + 1) for _ in range(T + 1)]
+    cost[0][0] = 0
+    for t in range(1, T + 1):
+        for r in range(t, R - (T - t) + 1):
+            for k in range(t - 1, r):
+                if cost[t - 1][k] == INF: continue
+                dur = runs[r - 1][1] - runs[k][0]
+                # also prefer cutting at long gaps
+                gap = (runs[k][0] - runs[k - 1][1]) / SR if k > 0 else 1
+                c = cost[t - 1][k] + ((dur - exp[t - 1]) / exp[t - 1]) ** 2 - 0.6 * min(gap, .6)
+                if c < cost[t][r]: cost[t][r] = c; back[t][r] = k
+    bounds, r = [], R
+    for t in range(T, 0, -1):
+        k = back[t][r]; bounds.append((k, r)); r = k
+    bounds.reverse()
+    cuts = [0]
+    for (k, r), (k2, _) in zip(bounds, bounds[1:]):
+        cuts.append((runs[r - 1][1] + runs[k2][0]) // 2)
+    cuts.append(len(x))
+    return cuts
+
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == '--align':
+    # python3 tools/split-audio.py <folder> --align batch ...   (texts from voice-batches.mjs)
+    texts = json.loads(subprocess.check_output(['node', '-e', '''
+import("./tools/voice-batches.mjs").then(m => console.log(JSON.stringify(
+  Object.fromEntries(Object.entries(m.batches).map(([k, b]) => [k, b.items.map(i => i[1])])))))
+'''], cwd=ROOT))
+    ids = load_ids()
+    for batch in sys.argv[3:]:
+        x = decode(os.path.join(sys.argv[1], f'{batch}.mp3'))
+        cuts = align_cuts(x, texts[batch])
+        print(f'== {batch}')
+        for name, txt, a, b in zip(ids[batch], texts[batch], cuts, cuts[1:]):
+            y = trim(x[a:b])
+            encode(y, os.path.join(ROOT, 'audio', name + '.mp3'))
+            print(f'{name:16s} {len(y) / SR:5.2f}s  {txt}')
+    sys.exit(0)
+
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == '--auto':
+    # python3 tools/split-audio.py <folder> --auto batch1 batch2 ...
+    ids = load_ids()
+    for batch in sys.argv[3:]:
+        x = decode(os.path.join(sys.argv[1], f'{batch}.mp3'))
+        names = ids[batch]
+        cuts, shortest = auto_cuts(x, len(names))
+        print(f'== {batch}: {len(names)} clips, shortest gap {shortest:.2f}s')
+        for name, a, b in zip(names, cuts, cuts[1:]):
+            y = trim(x[a:b])
+            encode(y, os.path.join(ROOT, 'audio', name + '.mp3'))
+            print(f'{name:18s} {len(y) / SR:5.2f}s')
+    sys.exit(0)
 
 if __name__ == '__main__':
     ids = load_ids()

@@ -1,3 +1,5 @@
+import { BANGLA } from './bangla.js';
+import { FRUITS } from './fruits.js';
 // All learning content and every spoken line lives here.
 // To change a phrase, edit the text below. To change how it SOUNDS, record
 // your own voice for it in the parent screen (long-press the ⚙️ on Home).
@@ -87,6 +89,21 @@ export const BN = {
   draw_diamond:  'নুহা, একটা diamond আঁকো তো!',
   draw_star:     'নুহা, একটা star আঁকো তো! star মানে তারা।',
   draw_heart:    'নুহা, একটা heart আঁকো তো! heart মানে লাভ।',
+  // Round 2
+  write_lead: 'নুহা,',
+  likho_to: 'লিখো তো!',
+  te: 'তে',
+  bangla_intro: 'নুহা, চলো বাংলা বর্ণ লিখি! ডট এর উপর দিয়ে লিখবে।',
+  numbers_intro: 'নুহা, চলো সংখ্যা লিখি আর গুনি!',
+  count_q: 'কয়টা আছে? গুনে দেখো তো!',
+  pick_num: 'এবার বলো তো, কয়টা?',
+  count_together: 'চলো একসাথে গুনি!',
+  fruits_intro: 'নুহা, চলো ফল আর সবজি চিনি!',
+  which_here: 'নুহা, এখানে কোনটা',
+  yes: 'হ্যাঁ!',
+  eta: 'নুহা, এটা',
+  er_bangla: 'এর বাংলা',
+  look_again: 'আবার খুঁজে দেখো!',
 };
 
 // Lines said now and then after a right answer (never the same one twice in a row).
@@ -116,5 +133,8 @@ export function allClipIds() {
     ...Object.keys(BN).map(clipId.bn),
     ...L.map(clipId.sound), ...L.map(clipId.word), ...L.map(clipId.name),
     ...WORDS.map(w => clipId.cvc(w.word)),
+    ...BANGLA.flatMap((_, i) => [`bnl/name_${i}`, `bnl/word_${i}`]),
+    ...Array.from({ length: 20 }, (_, i) => [`en/num_${i + 1}`, `bnn/num_${i + 1}`]).flat(),
+    ...FRUITS.flatMap(f => [`en/fv_${f.en}`, `bn/fv_${f.en}`]),
   ];
 }

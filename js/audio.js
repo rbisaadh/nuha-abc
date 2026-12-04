@@ -103,7 +103,7 @@ export async function say(...items) {
       await wake();
       if (token !== seqToken) return;
       await playBuffer(buf);
-      window.__lastSaid = item; // used by automated tests
+      window.__lastSaid = item; (window.__saidLog ||= []).push(item); // used by automated tests
     }
   } finally {
     if (token === seqToken) emit('speakEnd');

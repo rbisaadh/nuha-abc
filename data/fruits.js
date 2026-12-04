@@ -1,0 +1,23 @@
+// ফল ও সবজি: English name, Bangla name, picture.
+export const FRUITS = [
+  { en: 'apple', bn: 'আপেল', emoji: '🍎' },
+  { en: 'banana', bn: 'কলা', emoji: '🍌' },
+  { en: 'mango', bn: 'আম', emoji: '🥭' },
+  { en: 'orange', bn: 'কমলা', emoji: '🍊' },
+  { en: 'grapes', bn: 'আঙুর', emoji: '🍇' },
+  { en: 'watermelon', bn: 'তরমুজ', emoji: '🍉' },
+  { en: 'pineapple', bn: 'আনারস', emoji: '🍍' },
+  { en: 'strawberry', bn: 'স্ট্রবেরি', emoji: '🍓' },
+  { en: 'coconut', bn: 'নারকেল', emoji: '🥥' },
+  { en: 'lemon', bn: 'লেবু', emoji: '🍋' },
+  { en: 'tomato', bn: 'টমেটো', emoji: '🍅' },
+  { en: 'potato', bn: 'আলু', emoji: '🥔' },
+  { en: 'carrot', bn: 'গাজর', emoji: '🥕' },
+  { en: 'eggplant', bn: 'বেগুন', emoji: '🍆' },
+  { en: 'cabbage', bn: 'বাঁধাকপি', emoji: '🥬' },
+  { en: 'cucumber', bn: 'শসা', emoji: '🥒' },
+  { en: 'onion', bn: 'পেঁয়াজ', emoji: '🧅' },
+  { en: 'chili', bn: 'মরিচ', emoji: '🌶️' },
+  { en: 'corn', bn: 'ভুট্টা', emoji: '🌽' },
+  { en: 'broccoli', bn: 'ব্রকলি', emoji: '🥦' },
+];

@@ -3,7 +3,10 @@
   --ink: #3b2a5c; --purple: #7b5cff; --pink: #ff5d8f; --teal: #00b3a6; --orange: #ff9f1c; --blue: #2d9cdb;
   --round: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
   --bn: "Kohinoor Bangla", "Noto Sans Bengali", var(--round);
+  --bnfont: "NuhaBangla", "Kohinoor Bangla", "Noto Sans Bengali", sans-serif; /* same font as the guiding dots */
 }
+@font-face { font-family: NuhaBangla; src: url(../fonts/bengali-500.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: NuhaDigits; src: url(../fonts/nunito-700.woff2) format('woff2'); font-display: swap; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
@@ -48,7 +51,11 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 /* home */
 #s-home { justify-content: center; }
 .home-grid { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3vmin; height: 100%; max-height: 900px; }
-.home-grid .card { flex: 0 0 calc((100% - 6vmin) / 3); height: calc((100% - 3vmin) / 2); }
+.home-grid .card { flex: 0 0 calc((100% - 6vmin) / 3); height: calc((100% - 6vmin) / 3); gap: 4px; border-radius: 32px; }
+.home-grid .card-pic { font-size: clamp(56px, 10vmin, 110px); line-height: 1.1; }
+.home-grid .card-label { font-size: clamp(24px, 3.6vmin, 38px); }
+.bn-pic { font-family: var(--bnfont); font-weight: 600; color: var(--purple); }
+.num-pic { font-family: NuhaDigits, var(--round); font-weight: 800; color: var(--teal); letter-spacing: 4px; }
 .card {
   position: relative; border-radius: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   box-shadow: 0 10px 0 rgba(0,0,0,.12), 0 20px 30px rgba(0,0,0,.08); transition: transform .1s;
@@ -56,6 +63,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .card:active { transform: scale(.96); }
 .card-pic { font-size: clamp(80px, 14vmin, 150px); }
 .card-label { font-size: clamp(28px, 4.2vmin, 44px); font-weight: 700; }
+.c-bangla { background: #ffe6f0; } .c-num-en { background: #dff3ff; } .c-num-bn { background: #e2f7e4; } .c-fruits { background: #fff1d6; }
 .c-shapes { background: #ffe3cc; } .c-free { background: #ffd6e5; } .c-quiz { background: #d9f7f2; } .c-words { background: #e6e0ff; } .c-stickers { background: #fff0c2; }
 .card .lock { position: absolute; top: 18px; right: 22px; font-size: 48px; }
 .card.locked .card-pic, .card.locked .card-label { opacity: .45; }
@@ -175,3 +183,42 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .crayons button { width: 9vmin; height: 9vmin; min-width: 64px; min-height: 64px; border-radius: 50%; border: 6px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,.12); }
 .crayons button.sel { transform: scale(1.22); border-color: var(--ink); }
 .crayons .done-btn { background: #3ccf8e; color: #fff; font-size: 40px; font-weight: 800; }
+
+/* বাংলা বর্ণ */
+.tabs { display: flex; gap: 10px; }
+.tabs button { font-size: clamp(22px, 3vmin, 30px); padding: 12px 24px; border-radius: 999px; background: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.08); }
+.tabs button.on { background: var(--purple); color: #fff; }
+.bn-target { margin-left: auto; font-family: var(--bnfont); font-size: 72px; line-height: 1; color: var(--purple); font-weight: 600; animation: bounce-in .5s ease; }
+.letter-strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; flex: none; }
+.letter-strip::-webkit-scrollbar { display: none; }
+.letter-strip button { flex: none; width: 58px; height: 58px; border-radius: 16px; background: rgba(255,255,255,.7); font-family: var(--bnfont); font-size: 30px; color: var(--ink); }
+.letter-strip button.done { background: #c9f2dc; }
+.letter-strip button.cur { background: var(--purple); color: #fff; transform: scale(1.1); }
+.bn-letter { font-family: var(--bnfont); font-weight: 600; letter-spacing: 0; }
+.word.bn-word { font-family: var(--bnfont); }
+
+/* numbers */
+.num-target { font-family: NuhaDigits, var(--bnfont), var(--round); font-size: 72px; font-weight: 800; color: var(--teal); line-height: 1; margin-left: 8px; animation: bounce-in .5s ease; }
+.num-target.bn { font-family: var(--bnfont); }
+.count-wrap { flex: 1; display: flex; flex-direction: column; gap: 2vmin; margin-top: 10px; min-height: 0; }
+.count-wrap[hidden] { display: none; }
+.count-area { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1.6vmin; background: #fff; border-radius: 36px; padding: 2vmin 4vmin; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+.count-area button { position: relative; font-size: clamp(48px, 8vmin, 84px); width: calc(min(14vmin, 120px)); aspect-ratio: 1; border-radius: 24px; background: #f7f3ff; line-height: 1; }
+.count-area button.counted { background: #d8f6e8; animation: pop .4s ease; }
+.count-area button.flash { background: #ffe9b8; animation: pop .35s ease; }
+.count-area button i { position: absolute; top: 2px; right: 6px; font-size: 24px; font-style: normal; font-family: NuhaDigits, var(--bnfont), var(--round); font-weight: 800; color: var(--teal); }
+.num-options { display: flex; justify-content: center; gap: 5vmin; padding-bottom: 78px; /* room for the spoken-text bubble */ }
+.num-options button { font-family: NuhaDigits, var(--round); font-size: clamp(64px, 11vmin, 110px); font-weight: 800; color: var(--purple); background: #fff; min-width: 22vmin; border-radius: 40px; padding: 6px 34px; box-shadow: 0 10px 0 rgba(0,0,0,.1); }
+.num-options.bn button { font-family: var(--bnfont); }
+.num-options button.right { background: #c9f2dc; animation: pulse 1s ease-in-out infinite; }
+.num-options button.wiggle { animation: wiggle .5s ease; }
+
+/* fruits & vegetables */
+.fv-ask { margin-left: 8px; font-size: clamp(28px, 4vmin, 40px); font-weight: 700; }
+.fv-ask b { font-family: var(--round); color: var(--pink); }
+.fv-cards { flex: 1; display: flex; gap: 4vmin; align-items: center; justify-content: center; }
+.fv-cards button { flex: 0 1 28vw; aspect-ratio: 1; max-height: 62vh; border-radius: 48px; background: #fff; font-size: clamp(120px, 22vmin, 230px); box-shadow: 0 14px 0 rgba(0,0,0,.08), 0 20px 40px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; justify-content: center; animation: bounce-in .5s ease; }
+.fv-cards button small { font-size: clamp(26px, 4vmin, 40px); font-weight: 700; min-height: 1.3em; }
+.fv-cards button.right { background: #d8f6e8; transform: scale(1.08); transition: transform .3s; }
+.fv-cards button.wrong { background: #fff0f0; }
+.fv-cards button.wiggle { animation: wiggle .5s ease; }

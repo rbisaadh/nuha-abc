@@ -27,7 +27,7 @@ async function draw(page, selector, strokes) {
 
 // Trace the guiding dots currently shown (strokes split at each "start" dot).
 async function traceDots(page, selector) {
-  const dots = await page.evaluate(() => window.__tracePad.dots.map(d => ({ x: d.x, y: d.y, start: d.start })));
+  const dots = await page.evaluate(() => window.__tracePad.dots.map(d => ({ x: d.x, y: d.y, start: d.start || d.piece })));
   const box = await page.locator(selector).boundingBox();
   const strokes = [];
   for (const d of dots) { if (d.start || !strokes.length) strokes.push([]); strokes[strokes.length - 1].push([box.x + d.x, box.y + d.y]); }
@@ -65,6 +65,7 @@ async function traceDots(page, selector) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/2-home.png` });
   ok(await page.locator('#card-words.locked').count() === 1, 'word game is locked at first');
+  ok(await page.locator('.home-grid .card').count() === 9, 'home shows 9 cards');
 
   // ---- free play ----
   await page.click('[data-go=free]');
@@ -247,6 +248,96 @@ async function traceDots(page, selector) {
   ok(await page.locator('#page-dots span.on').evaluate(e => [...e.parentNode.children].indexOf(e)) === 1, 'sticker book turns to page 2 (food)');
   await page.screenshot({ path: `${OUT}/10b-stickers-food.png` });
   await page.click('#s-stickers .home-btn');
+  // ---- বাংলা বর্ণ ----
+  await page.click('[data-go=bangla]');
+  await page.waitForFunction(() => window.__bnTarget === 'অ' && window.__tracePad && window.__tracePad.dots.length > 10, null, { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/12-bangla-dots.png` });
+  ok(true, 'বাংলা বর্ণ: dots shown for অ');
+  await page.evaluate(() => { window.__lastTrace = null; });
+  await traceDots(page, '#pad-bn');
+  await page.waitForFunction(() => window.__lastTrace && window.__lastTrace.ok, null, { timeout: 8000 });
+  await page.waitForSelector('#reveal', { state: 'visible', timeout: 5000 });
+  ok((await page.locator('#reveal-word').textContent()).includes('অজগর'), 'tracing অ shows অজগর');
+  await page.screenshot({ path: `${OUT}/13-bangla-reveal.png` });
+  await page.waitForFunction(() => window.__bnTarget === 'আ', null, { timeout: 30000 });
+  ok(true, 'next letter is আ');
+  await page.click('#bn-tabs button[data-tab="11"]');
+  await page.waitForFunction(() => window.__bnTarget === 'ক', null, { timeout: 5000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/14-bangla-ka.png` });
+  ok(true, 'ব্যঞ্জনবর্ণ tab starts at ক');
+  // a scribble is not accepted
+  await page.evaluate(() => { window.__lastTrace = null; });
+  const scr = [[]]; for (let i = 0; i < 40; i++) scr[0].push([Math.random() * 100, Math.random() * 100]);
+  await draw(page, '#pad-bn', scr);
+  await page.waitForFunction(() => window.__lastTrace, null, { timeout: 5000 });
+  ok(!(await page.evaluate(() => window.__lastTrace.ok)), 'a scribble over ক is not accepted');
+  await page.click('#s-bangla .home-btn');
+
+  // ---- numbers ----
+  const { GLYPHS } = await import('../data/glyphs.js').then(m => ({ GLYPHS: m.default }));
+  for (const lang of ['en', 'bn']) {
+    await page.click(`[data-go=numbers][data-lang=${lang}]`);
+    await page.waitForFunction(() => window.__numTarget === 1 && window.__numPhase === 'write', null, { timeout: 8000 });
+    await page.waitForTimeout(300);
+    if (lang === 'en') await page.screenshot({ path: `${OUT}/15-numbers-write.png` });
+    // write it correctly (the font's own digit)
+    const one = lang === 'en' ? GLYPHS.digits['1'] : GLYPHS.bn['১'];
+    await draw(page, '#pad-num', [one.flat()]);
+    await page.waitForFunction(() => window.__numPhase === 'count', null, { timeout: 15000 });
+    ok(await page.evaluate(() => window.__numCheck.ok), `${lang} numbers: writing 1 is accepted`);
+    await page.click('#count-area button');
+    ok(await page.locator('#count-area button.counted').count() === 1, `${lang} numbers: tapping a picture counts it`);
+    await page.waitForTimeout(600);
+    // wrong option first
+    const wrongBtn = page.locator('#num-options button:not([data-n="1"])').first();
+    await wrongBtn.click();
+    await page.waitForSelector('#num-options button.right', { timeout: 20000 });
+    ok(true, `${lang} numbers: a wrong answer shows the right one`);
+    await page.click('#num-options button[data-n="1"]', { force: true });
+    await page.waitForFunction(() => window.__numTarget === 2 && window.__numPhase === 'write', null, { timeout: 20000 });
+    ok(true, `${lang} numbers: then number 2`);
+    // a wrong number → dots traced twice → counting
+    await page.evaluate(() => { window.__tracePad = null; window.__numCheck = null; });
+    const wrong = lang === 'en' ? GLYPHS.digits['8'] : GLYPHS.bn['৮'];
+    await draw(page, '#pad-num', [wrong.flat()]);
+    await page.waitForFunction(() => window.__numCheck && !window.__numCheck.ok && window.__tracePad && window.__tracePad.dots.length > 3, null, { timeout: 15000 });
+    if (lang === 'bn') await page.screenshot({ path: `${OUT}/16-numbers-dots-bn.png` });
+    for (let k = 0; k < 2; k++) {
+      await page.evaluate(() => { window.__lastTrace = null; });
+      await traceDots(page, '#pad-num');
+      await page.waitForFunction(() => window.__lastTrace && window.__lastTrace.ok, null, { timeout: 8000 });
+      await page.waitForTimeout(900);
+    }
+    await page.waitForFunction(() => window.__numPhase === 'count', null, { timeout: 10000 });
+    ok(true, `${lang} numbers: wrong number → dots traced twice → counting`);
+    await page.waitForTimeout(300);
+    if (lang === 'en') await page.screenshot({ path: `${OUT}/17-numbers-count.png` });
+    await page.click('#s-numbers .home-btn');
+  }
+
+  // ---- fruits & vegetables ----
+  await page.click('[data-go=fruits]');
+  await page.waitForFunction(() => window.__fvTarget && document.querySelectorAll('#fv-cards button').length === 3, null, { timeout: 8000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/18-fruits.png` });
+  const fvT = await page.evaluate(() => window.__fvTarget);
+  await page.evaluate(() => { window.__saidLog = []; });
+  await page.click(`#fv-cards button:not([data-fv="${fvT}"])`);
+  await page.waitForFunction(() => window.__lastSaid === 'bn/look_again', null, { timeout: 20000 });
+  const wrongFv = await page.locator('#fv-cards button.wrong').getAttribute('data-fv');
+  const seq = (await page.evaluate(() => window.__saidLog)).join(' ');
+  ok(seq.includes(`bn/eta en/fv_${wrongFv} en/fv_${wrongFv} bn/er_bangla bn/fv_${wrongFv}`), `fruits: wrong card teaches "এটা ${wrongFv}, ${wrongFv} এর বাংলা …"`);
+  await page.screenshot({ path: `${OUT}/19-fruits-wrong.png` });
+  await page.waitForFunction(t => window.__saidLog.slice(-1)[0] === `en/fv_${t}`, fvT, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { window.__saidLog = []; });
+  await page.click(`#fv-cards button[data-fv="${fvT}"]`);
+  await page.waitForFunction(t => window.__fvTarget !== t, fvT, { timeout: 30000 });
+  ok((await page.evaluate(() => window.__saidLog)).join(' ').includes(`bn/yes en/fv_${fvT}`), 'fruits: right card → "হ্যাঁ! …" and the next one');
+  await page.click('#s-fruits .home-btn');
+
   const gear = await page.locator('#btn-gear').boundingBox();
   await page.mouse.move(gear.x + 20, gear.y + 20); await page.mouse.down(); await page.waitForTimeout(1700); await page.mouse.up();
   await page.waitForFunction(() => window.__screen === 'parent');

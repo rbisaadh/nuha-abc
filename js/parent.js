@@ -3,6 +3,8 @@
 
 import { LETTERS, BN, WORDS, PHONICS_ORDER, clipId } from '../data/content.js';
 import * as L from './lessons.js';
+import { BANGLA, NUM_EN, NUM_BN } from '../data/bangla.js';
+import { FRUITS } from '../data/fruits.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -22,6 +24,12 @@ export function renderParent(root, app) {
     d.innerHTML = `${l.toUpperCase()}${l}<small>${s ? `✓${s.right} ✗${s.wrong}` : i >= p.unlocked ? 'later' : 'new'}</small>`;
   });
 
+  const more = el(prog, 'p', 'note');
+  const bl = p.bangla ? Object.keys(p.bangla.done).length : 0;
+  const nk = k => (p[k] ? Object.values(p[k].box).filter(b => b >= 2).length : 0);
+  const fv = p.fruits ? Object.values(p.fruits.box).filter(b => b >= 2).length : 0;
+  more.textContent = `বাংলা বর্ণ written: ${bl} of ${BANGLA.length} · numbers known: ${nk('numbersEn')} of 20 (English), ${nk('numbersBn')} of 20 (Bangla) · fruits & vegetables known: ${fv} of ${FRUITS.length}.`;
+
   // ---- voices ----
   const voices = section(root, 'Voices',
     'Tap ▶ to listen. Tap ● to record your own voice instead, then ■ to stop. Your recording is used from then on. ' +
@@ -33,6 +41,11 @@ export function renderParent(root, app) {
     group(voices, 'Letter names (A, B, C…)', Object.keys(LETTERS).map(l => [clipId.name(l), `${l.toUpperCase()}`]), mine, app);
     group(voices, '“A for apple”', Object.keys(LETTERS).map(l => [clipId.word(l), `${l.toUpperCase()} for ${LETTERS[l].word}`]), mine, app);
     group(voices, 'Words', WORDS.map(w => [clipId.cvc(w.word), `${w.word} ${w.emoji}`]), mine, app);
+    group(voices, 'বাংলা বর্ণ — names', BANGLA.map((x, i) => [`bnl/name_${i}`, `${x.ch} — ${x.name}`]), mine, app);
+    group(voices, 'বাংলা বর্ণ — words', BANGLA.map((x, i) => [`bnl/word_${i}`, `${x.ch} তে ${x.word} ${x.emoji}`]), mine, app);
+    group(voices, 'Numbers (English)', NUM_EN.slice(1).map((w, i) => [`en/num_${i + 1}`, `${i + 1} ${w}`]), mine, app);
+    group(voices, 'সংখ্যা (বাংলা)', NUM_BN.slice(1).map((w, i) => [`bnn/num_${i + 1}`, `${i + 1} ${w}`]), mine, app);
+    group(voices, 'Fruits & vegetables', FRUITS.flatMap(f => [[`en/fv_${f.en}`, `${f.emoji} ${f.en}`], [`bn/fv_${f.en}`, `${f.emoji} ${f.bn}`]]), mine, app);
   });
 
   // ---- handwriting ----

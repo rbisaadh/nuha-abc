@@ -39,21 +39,23 @@ export class DrawPad {
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = r.width; this.h = r.height;
-    if (this.dotStrokes) this.dots = makeDots(this.dotStrokes, r.width, r.height);
+    if (this.dotStrokes) this.dots = makeDots(this.dotStrokes, r.width, r.height, this.dotOpts);
     this.redraw();
   }
 
   // Show guiding dots for these strokes (null to remove them).
-  setDots(strokes) {
-    this.dotStrokes = strokes;
-    this.dots = strokes ? makeDots(strokes, this.w || 300, this.h || 300) : [];
+  // opts.oneStart: only one orange "start here" dot (for letters made of many pieces).
+  // opts.road: also draw a soft, wide band under the dots, like a road to follow.
+  setDots(strokes, opts = {}) {
+    this.dotStrokes = strokes; this.dotOpts = opts;
+    this.dots = strokes ? makeDots(strokes, this.w || 300, this.h || 300, opts) : [];
     this.redraw();
   }
 
   dotRadius() { return Math.max(18, Math.min(this.w || 300, this.h || 300) * 0.06); }
 
   // How well the current drawing traces the dots.
-  traceScore() { return traceScore(this.strokes, this.dots, this.dotRadius()); }
+  traceScore() { return traceScore(this.strokes, this.dots, this.dotRadius(), !!this.dotOpts?.strict); }
 
   pos(e) {
     const r = this.canvas.getBoundingClientRect();
@@ -119,6 +121,19 @@ export class DrawPad {
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(this.guide.text, w / 2, h / 2 + h * 0.03);
       c.restore();
+    }
+    if (this.dots.length && this.dotOpts?.road) {
+      c.save();
+      c.strokeStyle = 'rgba(123, 92, 255, 0.12)'; c.lineWidth = this.dotRadius() * 1.7;
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      let prevStart = true;
+      this.dots.forEach((d, i) => {
+        const gapBig = i && Math.hypot(d.x - this.dots[i - 1].x, d.y - this.dots[i - 1].y) > this.dotRadius() * 1.6;
+        if (d.piece || gapBig || prevStart && i === 0) c.moveTo(d.x, d.y); else c.lineTo(d.x, d.y);
+        prevStart = false;
+      });
+      c.stroke(); c.restore();
     }
     if (this.dots.length) {
       const cov = coveredDots(this.strokes, this.dots, this.dotRadius());

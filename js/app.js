@@ -11,6 +11,9 @@ import { confetti } from './celebrate.js';
 import { renderParent } from './parent.js';
 import { SHAPES, SHAPE_ORDER, makeShapeRecognizer, checkShape, fitOutline, shapeSVG } from './shapes.js';
 import { PaintArea } from './paint.js';
+import { setupBangla } from './bangla.js';
+import { setupNumbers } from './numbers.js';
+import { setupFruits } from './fruits.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -65,14 +68,14 @@ audio.on('speakEnd', () => music.duck(false));
 let screen = 'start';
 let visit = 0; // changes every time a screen is opened; stale timers check it
 const enter = {};
-function show(name) {
+function show(name, opts = {}) {
   audio.stop();
   bubble.hidden = true;
   for (const o of ['#reveal', '#choose', '#sticker-pop']) $(o).hidden = true;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === `s-${name}`));
   screen = name; visit++;
-  enter[name]?.(visit);
   window.__screen = name;
+  enter[name]?.(visit, opts);
 }
 const still = v => v === visit;
 
@@ -86,7 +89,7 @@ document.addEventListener('click', e => {
   }
   music.jingle.pop();
   if (b.dataset.go !== 'home' && b.dataset.go !== 'parent') music.next(); // a new tune for each section
-  show(b.dataset.go);
+  show(b.dataset.go, { ...b.dataset });
 });
 
 // ---------- start ----------
@@ -310,12 +313,13 @@ function startWarmup(v) {
 
 // Show guiding dots on a pad; she traces them twice. Resolves with her last
 // trace (or null if she left the screen).
-function traceTwice(pad, guideStrokes, v, prompt = bn('trace_dots')) {
+// opts.times: how many traces (default 2); opts.dots: options for the dots.
+function traceTwice(pad, guideStrokes, v, prompt = bn('trace_dots'), { times = 2, dots = {} } = {}) {
   return new Promise(resolve => {
-    let left = 2;
-    pad.clear(); pad.setDots(guideStrokes); pad.enabled = true;
+    let left = times;
+    pad.clear(); pad.setDots(guideStrokes, dots); pad.enabled = true;
     window.__tracePad = pad; // for automated tests
-    speak(prompt);
+    if (prompt) speak(prompt);
     const myVisit = v;
     pad.tracing = async strokes => {
       if (!still(myVisit)) { pad.tracing = null; return resolve(null); }
@@ -324,7 +328,7 @@ function traceTwice(pad, guideStrokes, v, prompt = bn('trace_dots')) {
       if (!sc.ok) {
         // Still on the dots but not finished: let her carry on.
         if (sc.onPath >= 0.6 && sc.covered >= 0.2) return;
-        music.jingle.tryAgain(); pad.clear(); speak(prompt);
+        music.jingle.tryAgain(); pad.clear(); speak(prompt || bn('again'));
         return;
       }
       left--;
@@ -621,6 +625,16 @@ $('#page-next').addEventListener('click', () => turnPage(1));
   });
 }
 enter.stickers = () => { stickerPage = 0; drawStickerPage(); };
+
+// ---------- round 2 sections: বাংলা বর্ণ, numbers, fruits & vegetables ----------
+const shared = {
+  $, speak, sleep, pick, still, confetti, music, DrawPad, traceTwice, maybeSticker, cheer, wiggle,
+  data, persist, PRAISE, bn, drawStarsFor: el => { const n = data.progress.correctTotal % 5; el.textContent = '⭐'.repeat(n) + '☆'.repeat(5 - n); },
+  visit: () => visit,
+};
+enter.bangla = setupBangla(shared);
+enter.numbers = setupNumbers(shared);
+enter.fruits = setupFruits(shared);
 
 // ---------- parent screen ----------
 enter.parent = () => renderParent($('#parent-body'), {
