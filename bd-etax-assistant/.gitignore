@@ -1,0 +1,15 @@
+# Personal data - never commit
+.env
+autofill/.env
+autofill/data/return.json
+autofill/data/*.private.json
+autofill/.browser-profile/
+private/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db

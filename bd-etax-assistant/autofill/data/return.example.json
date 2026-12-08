@@ -1,0 +1,205 @@
+{
+  "_note": "Example only. Enter REAL figures for 1 July - 30 June. Amounts in BDT, no commas.",
+  "profile": {
+    "resident": true,
+    "location": "Dhaka South City Corporation",
+    "claimRebate": true,
+    "hasDonation6thSchedule": true,
+    "grossWealthOver50Lakh": false,
+    "ownMotorCar": false,
+    "offshoreProperty": false,
+    "shareholderDirector": false,
+    "houseProperty": false
+  },
+  "employment": {
+    "type": "Private/Other than Government Pay Scale",
+    "employer": "Example Company Limited",
+    "designation": "Senior Engineer",
+    "shareholderDirector": false,
+    "basic": 540000,
+    "houseRent": 216000,
+    "medical": 54000,
+    "conveyance": 54000,
+    "festivalBonus": 90000
+  },
+  "financialIncome": [
+    {
+      "bank": "Example Bank PLC",
+      "accountType": "DPS",
+      "branch": "Your branch",
+      "accountNo": "XXXXXXXXXX",
+      "grossInterest": 3000,
+      "fees": 0,
+      "tds": 450,
+      "yearEndBalance": 100000
+    },
+    {
+      "bank": "Example Bank PLC",
+      "accountType": "FDR",
+      "branch": "Your branch",
+      "accountNo": "XXXXXXXXXX",
+      "grossInterest": 6000,
+      "fees": 0,
+      "tds": 600,
+      "yearEndBalance": 150000
+    }
+  ],
+  "rebate": {
+    "dps": [
+      {
+        "bank": "Example Bank PLC",
+        "accountNo": "XXXXXXXXXX",
+        "deposit": 96000
+      }
+    ],
+    "mutualFund": [
+      {
+        "name": "Example Growth Fund",
+        "accountNo": "XXXXXXX",
+        "issueDate": "01-08-2025",
+        "amount": 60000
+      }
+    ],
+    "lifeInsurance": 0,
+    "listedShares": 0,
+    "zakatFund": 0
+  },
+  "donations": [
+    {
+      "category": "As-Sunnah Foundation",
+      "donorBank": "Example Bank PLC",
+      "donorAccount": "XXXXXXXXXX",
+      "receiptNo": "0001",
+      "receiptDate": "30-06-2026",
+      "receiverBank": "Example Bank PLC",
+      "receiverAccount": "XXXXXXXXXX",
+      "amount": 3000
+    }
+  ],
+  "expenses": {
+    "food": {
+      "amount": 150000,
+      "comment": "Shared with family"
+    },
+    "accommodation": {
+      "amount": 240000,
+      "comment": "Rent"
+    },
+    "transport": {
+      "amount": 20000,
+      "comment": "Fuel and maintenance"
+    },
+    "electricity": {
+      "amount": 30000,
+      "comment": "Utilities combined"
+    },
+    "education": {
+      "amount": 120000,
+      "comment": "School fees"
+    },
+    "festival": {
+      "amount": 50000,
+      "comment": ""
+    },
+    "travel": {
+      "amount": 15000,
+      "comment": ""
+    },
+    "philanthropy": {
+      "amount": 10000,
+      "comment": "Zakat and donations"
+    },
+    "otherSpecial": {
+      "amount": 25000,
+      "comment": "Medical"
+    },
+    "anyOther": {
+      "amount": 0,
+      "comment": ""
+    },
+    "taxAtSource": {
+      "amount": 1050,
+      "comment": "Bank TDS on interest"
+    },
+    "taxPaidLastYear": {
+      "amount": 15000,
+      "comment": "Tax paid with last return"
+    },
+    "loanInterest": {
+      "amount": 0,
+      "comment": ""
+    }
+  },
+  "wealth": {
+    "openingNetWealth": 1281050,
+    "otherReceipts": [],
+    "otherOutflows": []
+  },
+  "assets": {
+    "directorShares": [],
+    "land": [
+      {
+        "description": "Mouja ..., Deed no ..., own share",
+        "areaDecimal": 5,
+        "costStart": 700000,
+        "costEnd": 700000
+      }
+    ],
+    "unitCertificates": [
+      {
+        "id": "XXXXXXX",
+        "broker": "Example Asset Management",
+        "cost": 60000
+      }
+    ],
+    "fdr": [
+      {
+        "bank": "Example Bank PLC",
+        "accountNo": "XXXXXXXXXX",
+        "balance": 150000
+      }
+    ],
+    "dps": [
+      {
+        "bank": "Example Bank PLC",
+        "accountNo": "XXXXXXXXXX",
+        "balance": 100000
+      }
+    ],
+    "vehicles": [
+      {
+        "regNo": "DHAKA-METRO-XX-00-0000",
+        "type": "Motorcycle",
+        "cc": 150,
+        "cost": 180000
+      }
+    ],
+    "gold": [
+      {
+        "item": "Gold",
+        "acquisition": "Gift",
+        "quantity": 10,
+        "unit": "Bhori",
+        "value": 0
+      }
+    ],
+    "furniture": [
+      {
+        "particulars": "Furniture and electronics",
+        "acquisition": "Purchase",
+        "quantity": 1,
+        "value": 250000
+      }
+    ],
+    "bankBalances": [
+      {
+        "bank": "Example Bank PLC",
+        "accountNo": "XXXXXXXXXX",
+        "balance": 85000
+      }
+    ],
+    "cashInHand": 40000,
+    "loansGiven": []
+  },
+  "liabilities": []
+}
